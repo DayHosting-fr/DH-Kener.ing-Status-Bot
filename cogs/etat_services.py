@@ -159,6 +159,27 @@ def construire_embed_incident(incident):
     return embed
 
 
+async def role_incident(guild):
+    """Rôle prévenu à chaque incident : par id (ETAT.ROLE_ALERTES), sinon par nom, sinon le bot le crée une fois.
+
+    Rien n'est créé tant que le bot n'est pas lancé par Nicolas.
+    """
+    if guild is None:
+        return None
+    role = guild.get_role(cfg_id("ETAT.ROLE_ALERTES"))
+    if role:
+        return role
+    nom = str(_etat_config("NOM_ROLE_ALERTES", "Incident"))
+    role = disnake.utils.get(guild.roles, name=nom)
+    if role:
+        return role
+    try:
+        return await guild.create_role(name=nom, mentionable=False, reason="Rôle des alertes d'incident (bouton du salon état des services)")
+    except disnake.HTTPException:
+        logging.exception("[Etat] création du rôle %s impossible", nom)
+        return None
+
+
 class EtatView(disnake.ui.View):
     def __init__(self, cog):
         super().__init__(timeout=None)
@@ -167,8 +188,7 @@ class EtatView(disnake.ui.View):
 
     @disnake.ui.button(label="Me prévenir des incidents", style=disnake.ButtonStyle.secondary, custom_id="dh_etat_alertes")
     async def alertes(self, button, inter):
-        role_id = cfg_id("ETAT.ROLE_ALERTES")
-        role = inter.guild.get_role(role_id) if inter.guild and role_id else None
+        role = await role_incident(inter.guild)
         if not role:
             return await inter.response.send_message("Le rôle d'alerte n'est pas configuré.", ephemeral=True)
         if role in inter.author.roles:
@@ -299,7 +319,8 @@ class EtatServices(commands.Cog):
             if not row:
                 if _is_resolved(incident):
                     continue
-                content = f"<@&{cfg_id('ETAT.ROLE_ALERTES')}>" if not maintenance and cfg_id("ETAT.ROLE_ALERTES") else None
+                role = None if maintenance else await role_incident(getattr(salon, "guild", None))
+                content = role.mention if role else None
                 message = await salon.send(content=content, embed=construire_embed_incident(incident), view=view)
                 thread = None
                 if not maintenance:
