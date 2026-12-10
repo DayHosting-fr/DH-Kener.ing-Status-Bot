@@ -59,19 +59,31 @@ def main():
             print("Créé :", nom, role["id"])
         roles = appel("GET", f"/guilds/{guild}/roles")
         par_nom, _ = plan(roles)
-    # Ordre actuel du haut vers le bas, sans les rôles à déplacer, puis insertion du groupe au-dessus de AVANT.
-    groupe = [SEPARATEUR] + ROLES_NOTIFICATION
-    ordre = [r for r in sorted(roles, key=lambda r: -r["position"]) if r["name"] not in groupe and r["name"] != "@everyone"]
+    # Ordre actuel du haut vers le bas (par id : plusieurs rôles portent le même nom), groupe inséré au-dessus de AVANT.
+    groupe = [par_nom[nom] for nom in [SEPARATEUR] + ROLES_NOTIFICATION if nom in par_nom]
+    ids_groupe = {r["id"] for r in groupe}
+    ordre = [r for r in sorted(roles, key=lambda r: -r["position"]) if r["id"] not in ids_groupe and r["name"] != "@everyone"]
     i = next(k for k, r in enumerate(ordre) if r["name"] == AVANT)
-    noms = [r["name"] for r in ordre[:i]] + groupe + [r["name"] for r in ordre[i:]]
+    final = ordre[:i] + groupe + ordre[i:]
     print("\nOrdre visé (haut vers bas) :")
-    for nom in noms:
-        print(("  > " if nom in groupe else "    ") + nom)
+    for r in final:
+        print(("  > " if r["id"] in ids_groupe else "    ") + r["name"])
+    # Le bot ne place aucun rôle au-dessus de son plus haut rôle : on vérifie avant d'écrire.
+    moi = appel("GET", "/users/@me")["id"]
+    ids_bot = set(appel("GET", f"/guilds/{guild}/members/{moi}")["roles"])
+    plafond = max((r["position"] for r in roles if r["id"] in ids_bot), default=0)
+    total = len(final)
+    cibles = {r["id"]: total - k for k, r in enumerate(final)}
+    trop_haut = [r["name"] for r in groupe if cibles[r["id"]] >= plafond]
+    if trop_haut:
+        print(f"\nImpossible pour le bot : son plus haut rôle est en position {plafond}, sous la place visée de",
+              ", ".join(trop_haut) + ". Remonter d'abord le rôle du bot dans Discord.")
+        return
     if not appliquer:
         print("\nLecture seule : rien n'a été modifié. Relancer avec --appliquer pour le faire.")
         return
-    total = len(noms)
-    positions = [{"id": par_nom[nom]["id"], "position": total - k} for k, nom in enumerate(noms) if nom in par_nom and not par_nom[nom].get("managed")]
+    positions = [{"id": r["id"], "position": cibles[r["id"]]} for r in final
+                 if not r.get("managed") and cibles[r["id"]] < plafond and cibles[r["id"]] != r["position"]]
     appel("PATCH", f"/guilds/{guild}/roles", positions)
     print("Rôles rangés.")
 
