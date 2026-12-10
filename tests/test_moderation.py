@@ -123,3 +123,64 @@ def test_enregistre_sanction_et_expire_tempban(tmp_path, monkeypatch):
         assert sanction["active"] == 0
 
     asyncio.run(scenario())
+
+
+def _scenario_bannissement(ban_leve=None):
+    """Modérateur autorisé, cible sous lui ; rend (cog, inter, ordre des appels)."""
+    from cogs.moderation import Moderation
+
+    ordre = []
+
+    class Role:
+        def __init__(self, pos):
+            self.pos = pos
+
+        def __ge__(self, autre):
+            return self.pos >= autre.pos
+
+    class Cible:
+        id, bot, mention = 5, False, "<@5>"
+        top_role = Role(1)
+        guild = SimpleNamespace(owner_id=1)
+
+        async def send(self, texte):
+            ordre.append("mp")
+
+    async def ban(membre, **kwargs):
+        if ban_leve:
+            raise ban_leve
+        ordre.append("ban")
+
+    guild = SimpleNamespace(id=9, me=SimpleNamespace(top_role=Role(10)), ban=ban)
+    inter = SimpleNamespace(guild=guild, author=SimpleNamespace(id=2, top_role=Role(5), mention="<@2>"),
+                            permissions=SimpleNamespace(ban_members=True), response=SimpleNamespace(is_done=lambda: False))
+    return Moderation(SimpleNamespace()), inter, Cible(), ordre
+
+
+def test_bannir_envoie_le_mp_avant_le_bannissement(tmp_path, monkeypatch):
+    monkeypatch.setattr(Database, "_use_sqlite", True)
+    monkeypatch.setattr(Database, "_sqlite_db_path", str(tmp_path / "ban.sqlite"))
+    cog, inter, cible, ordre = _scenario_bannissement()
+
+    async def scenario():
+        await Database.init_db()
+        resultat = await cog.appliquer_action(inter, cible, "bannir", "Contenu choquant")
+        assert resultat.startswith("Action enregistrée")
+
+    asyncio.run(scenario())
+    assert ordre == ["mp", "ban"]
+
+
+def test_refus_discord_rend_un_message_lisible(tmp_path, monkeypatch):
+    import disnake
+
+    monkeypatch.setattr(Database, "_use_sqlite", True)
+    monkeypatch.setattr(Database, "_sqlite_db_path", str(tmp_path / "ban2.sqlite"))
+    refus = disnake.Forbidden(SimpleNamespace(status=403, reason="Forbidden"), {"message": "Missing Permissions", "code": 50013})
+    cog, inter, cible, _ = _scenario_bannissement(ban_leve=refus)
+
+    async def scenario():
+        await Database.init_db()
+        return await cog.appliquer_action(inter, cible, "bannir", "Raison libre")
+
+    assert asyncio.run(scenario()) == "Le bot n'a pas la permission Discord pour cette action."

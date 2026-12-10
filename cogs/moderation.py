@@ -305,30 +305,17 @@ class Moderation(commands.Cog):
             duree = preset.get("duree")
         if not raison.strip():
             return "La raison est obligatoire."
-        expire = None
-        if action == "muet":
-            try:
-                delta = parser_duree(duree)
-            except (TypeError, ValueError) as exc:
-                return str(exc)
-            expire = datetime.now(timezone.utc) + delta
-            await membre.timeout(expire, reason=raison)
-        elif action == "parler":
-            await membre.timeout(None, reason=raison)
-        elif action == "expulser":
-            await membre.kick(reason=raison)
-        elif action == "bannir":
-            if duree:
-                try:
-                    delta = parser_duree(duree, maximum_jours=3650)
-                except ValueError as exc:
-                    return str(exc)
-                expire = datetime.now(timezone.utc) + delta
-            await inter.guild.ban(membre, reason=raison, delete_message_days=jours_suppression)
-        elif action == "avertir":
-            pass
-        else:
-            return "Action inconnue."
+        # Le MP part avant une expulsion ou un bannissement : après, le membre n'est plus joignable.
+        if action in ("expulser", "bannir"):
+            await self.notifier_membre(membre, action, raison, duree)
+        try:
+            expire = await self._executer(inter, membre, action, raison, duree, jours_suppression)
+        except ValueError as exc:
+            return str(exc)
+        except disnake.Forbidden:
+            return "Le bot n'a pas la permission Discord pour cette action."
+        except disnake.HTTPException as exc:
+            return f"Discord a refusé l'action : {exc.text or exc.status}."
 
         sanction_id = await enregistrer_sanction(inter.guild.id, membre.id, inter.author.id, action.upper(), raison, duree)
         if action == "bannir" and expire:
@@ -336,9 +323,30 @@ class Moderation(commands.Cog):
                 "INSERT INTO bans_temporaires (guild_id, user_id, sanction_id, expires_at) VALUES (%s, %s, %s, %s)",
                 (str(inter.guild.id), str(membre.id), sanction_id, expire.replace(tzinfo=None)),
             )
-        await self.notifier_membre(membre, action, raison, duree)
+        if action not in ("expulser", "bannir"):
+            await self.notifier_membre(membre, action, raison, duree)
         await journaliser(self.bot, "moderation", f"Sanction : {action}", f"Cible : {membre} (`{membre.id}`)\nRaison : {raison}", champs=[("Durée", duree)] if duree else [], auteur=inter.author)
         return f"Action enregistrée : {action} pour {membre.mention}. Référence #{sanction_id}."
+
+    async def _executer(self, inter, membre, action, raison, duree, jours_suppression):
+        """Fait l'action sur Discord ; rend la date de fin pour une exclusion ou un bannissement temporaire."""
+        expire = None
+        if action == "muet":
+            if not duree:
+                raise ValueError("Indiquez une durée, par exemple 10m, 2h ou 3j.")
+            expire = datetime.now(timezone.utc) + parser_duree(duree)
+            await membre.timeout(until=expire, reason=raison)
+        elif action == "parler":
+            await membre.timeout(until=None, reason=raison)
+        elif action == "expulser":
+            await membre.kick(reason=raison)
+        elif action == "bannir":
+            if duree:
+                expire = datetime.now(timezone.utc) + parser_duree(duree, maximum_jours=3650)
+            await inter.guild.ban(membre, reason=raison, delete_message_days=jours_suppression)
+        elif action != "avertir":
+            raise ValueError("Action inconnue.")
+        return expire
 
     async def afficher_casier(self, inter, membre_id, ephemeral=True):
         if not await self.verifier_staff(inter):
@@ -384,7 +392,8 @@ class Moderation(commands.Cog):
 
     @commands.slash_command(name="info", description="Afficher la fiche de modération d'un membre", default_member_permissions=disnake.Permissions(manage_messages=True))
     async def info(self, inter, membre: disnake.Member):
-        if not await self.verifier_staff(inter) or not await self.verifier_cible(inter, membre):
+        # Lire une fiche ne demande pas d'être au-dessus du membre ; agir, si.
+        if not await self.verifier_staff(inter):
             return
         await self.fiche_membre(inter, membre)
 
@@ -437,7 +446,7 @@ class Moderation(commands.Cog):
 
     @casier.sub_command(name="membre", description="Consulter les sanctions d'un membre")
     async def casier_membre(self, inter, membre: disnake.Member):
-        if not await self.verifier_staff(inter) or not await self.verifier_cible(inter, membre):
+        if not await self.verifier_staff(inter):
             return
         await self.afficher_casier(inter, membre.id)
 
@@ -503,8 +512,8 @@ class Moderation(commands.Cog):
         if not await self.verifier_staff(inter):
             return
         cible = inter.guild.get_member(membre.id)
-        if not cible or not await self.verifier_cible(inter, cible):
-            return
+        if not cible:
+            return await inter.response.send_message("Membre introuvable sur ce serveur.", ephemeral=True)
         await self.fiche_membre(inter, cible)
 
     @commands.user_command(name="Sanctionner", default_member_permissions=disnake.Permissions(manage_messages=True))

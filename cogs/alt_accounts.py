@@ -47,9 +47,10 @@ class AltAccountsCog(commands.Cog):
         )
         embed.add_field(name="Raison", value=raison)
         embed.set_footer(text="DayHosting Staff Management")
-        await inter.response.send_message(embed=embed)
+        await inter.response.send_message(embed=embed, ephemeral=True)
 
     @dc.sub_command(name="list", description="Afficher la liste des alt accounts associés à un utilisateur")
+    @commands.has_permissions(manage_messages=True)
     async def dc_list(self, inter: disnake.ApplicationCommandInteraction, membre: disnake.Member):
         rows = await Database.fetch_all(
             "SELECT * FROM alt_accounts WHERE primary_user_id = %s OR alt_user_id = %s",
@@ -69,7 +70,7 @@ class AltAccountsCog(commands.Cog):
                 inline=False
             )
         embed.set_footer(text="DayHosting Security Hub")
-        await inter.response.send_message(embed=embed)
+        await inter.response.send_message(embed=embed, ephemeral=True)
 
     @dc.sub_command(name="report", description="Déclarer de bonne foi votre propre second compte")
     async def dc_report(self, inter: disnake.ApplicationCommandInteraction, alt_member: disnake.Member, explication: str):
