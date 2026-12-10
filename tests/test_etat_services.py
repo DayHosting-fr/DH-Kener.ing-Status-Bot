@@ -80,7 +80,7 @@ class IncidentMessage(Message):
 
 class Salon:
     id = 8
-    guild = SimpleNamespace(id=9, get_role=lambda _id: None, roles=[SimpleNamespace(name="Incident", mention="<@&5>")])
+    guild = SimpleNamespace(id=9, get_role=lambda _id: None, roles=[SimpleNamespace(name="🚨 • Incident", mention="<@&5>")])
 
     def __init__(self):
         self.message = None
@@ -126,7 +126,7 @@ def test_pas_d_edition_sans_changement_et_kener_garde_l_etat(tmp_path, monkeypat
 
 class IncidentSalon:
     id = 8
-    guild = SimpleNamespace(id=9, get_role=lambda _id: None, roles=[SimpleNamespace(name="Incident", mention="<@&5>")])
+    guild = SimpleNamespace(id=9, get_role=lambda _id: None, roles=[SimpleNamespace(name="🚨 • Incident", mention="<@&5>")])
 
     def __init__(self, bot):
         self.bot, self.messages = bot, {}
@@ -218,5 +218,5 @@ async def test_role_incident_repris_par_nom_puis_cree_une_seule_fois():
     guilde = Guilde()
     premier = await role_incident(guilde)
     second = await role_incident(guilde)
-    assert premier is second and premier.name == "Incident"
+    assert premier is second and premier.name == "🚨 • Incident"
     assert len(crees) == 1 and crees[0]["mentionable"] is False

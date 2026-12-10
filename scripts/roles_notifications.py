@@ -18,7 +18,7 @@ from utils.config import cfg  # noqa: E402
 
 API = "https://discord.com/api/v10"
 SEPARATEUR = "------------Notifications------------"
-ROLES_NOTIFICATION = ["🔔 • Notification", str(cfg("ETAT.NOM_ROLE_ALERTES", "Incident"))]
+ROLES_NOTIFICATION = ["🔔 • Notification", str(cfg("ETAT.NOM_ROLE_ALERTES", "🚨 • Incident"))]
 AVANT = "------------Bot------------"  # le groupe Notifications se place juste au-dessus de ce séparateur
 
 

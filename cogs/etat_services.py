@@ -169,7 +169,7 @@ async def role_incident(guild):
     role = guild.get_role(cfg_id("ETAT.ROLE_ALERTES"))
     if role:
         return role
-    nom = str(_etat_config("NOM_ROLE_ALERTES", "Incident"))
+    nom = str(_etat_config("NOM_ROLE_ALERTES", "🚨 • Incident"))
     role = disnake.utils.get(guild.roles, name=nom)
     if role:
         return role

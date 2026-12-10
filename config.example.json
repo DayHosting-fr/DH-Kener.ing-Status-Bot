@@ -108,7 +108,7 @@
   "ETAT": {
     "SALON_ID": 833488479450169344,
     "ROLE_ALERTES": 0,
-    "NOM_ROLE_ALERTES": "Incident",
+    "NOM_ROLE_ALERTES": "🚨 • Incident",
     "KENER_API_URL": "https://status.dayhosting.fr",
     "KENER_API_KEY": "A_REMPLIR",
     "STATUS_ICONS": {
