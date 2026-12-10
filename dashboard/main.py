@@ -803,9 +803,10 @@ def auteur_panel(request: Request) -> str:
 
 async def exiger_agent(request: Request) -> None:
     import secrets
-    attendu = str(cfg("PANEL.JETON_AGENT", ""))
+    attendu = str(cfg("PANEL.JETON_AGENT", "") or "")
     recu = request.headers.get("Authorization", "").removeprefix("Bearer ")
-    if not attendu or not secrets.compare_digest(attendu, recu):
+    # Un jeton absent, trop court ou resté « A_REMPLIR » ne doit jamais ouvrir l'API de l'agent.
+    if len(attendu) < 24 or attendu == "A_REMPLIR" or not secrets.compare_digest(attendu, recu):
         raise HTTPException(401, "Jeton agent invalide.")
 
 
@@ -871,7 +872,7 @@ async def publications_reglages(request: Request, _=Depends(exiger_staff)):
     jeton = str(cfg("PANEL.JETON_AGENT", "") or "")
     return {"salon_annonces": nom_salon(annonces), "salon_newsletter": nom_salon(newsletter),
             "role_ping": role_obj.name if role_obj else ("" if not role else str(role)),
-            "agent_configure": bool(jeton) and jeton != "A_REMPLIR",
+            "agent_configure": len(jeton) >= 24 and jeton != "A_REMPLIR",
             "guild_id": str(config.get("GUILD_ID", "")), "salon_annonces_id": str(annonces), "salon_newsletter_id": str(newsletter),
             "moi": nom_membre(auteur_panel(request))}
 
@@ -973,6 +974,21 @@ async def agent_lister_publications(request: Request):
     lignes = await Database.fetch_all("SELECT * FROM publications WHERE etat = 'a_rediger' ORDER BY id")
     for ligne in lignes:
         ligne["retouches"] = await publications.retouches_ouvertes(ligne["id"])
+    return lignes
+
+
+@app.get("/api/agent/calendrier")
+async def agent_calendrier(request: Request):
+    """Ce qui est déjà prévu ou parti (8 semaines en arrière, 6 en avant) : pas de doublon de sujet ni de date."""
+    await exiger_agent(request)
+    await publications.initialiser()
+    maintenant = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    lignes = await Database.fetch_all(
+        "SELECT id, type, etat, titre, date_prevue, contenu_json FROM publications WHERE etat <> 'refusee' AND (date_prevue IS NULL OR (date_prevue >= %s AND date_prevue <= %s)) ORDER BY date_prevue",
+        (maintenant - datetime.timedelta(weeks=8), maintenant + datetime.timedelta(weeks=6)))
+    for ligne in lignes:
+        contenu = json.loads(ligne.pop("contenu_json") or "null") or {}
+        ligne["sujets"] = [s.get("titre") for s in contenu.get("sujets", []) if isinstance(s, dict) and s.get("garde") is not False]
     return lignes
 
 

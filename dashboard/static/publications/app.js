@@ -106,6 +106,7 @@ function rendDossier(){const p=P.find(x=>x.id===choix);if(!p)return;let h='<div 
  else if(p.quand)h+='<div class="sect"><h3>'+ico("cal",14)+(p.etat==="publiee"?"Partie":"Prévue")+'</h3><p class="citation">'+court(p)+' dans #'+esc(salonNom(p))+'</p></div>';
  if(p.erreur&&p.etat==="validee")h+='<p class="erreur">Envoi en échec : '+esc(p.erreur)+'</p>';
  if(p.idee)h+='<div class="sect"><h3>'+ico("idee",14)+'Idée de départ</h3><p class="citation">'+esc(p.idee)+(p.origine?'<small>'+esc(p.origine)+'</small>':'')+'</p></div>';
+ if(p.contenu&&p.contenu.note_equipe)h+='<div class="sect"><h3>'+ico("msg",14)+'Note du Rédacteur</h3><p class="citation">'+esc(p.contenu.note_equipe)+'</p></div>';
  if(p.motif)h+='<div class="sect"><h3>'+ico("x",14)+'Motif du refus</h3><p class="citation">'+esc(p.motif)+'</p></div>';
  if(p.retouches.length)h+='<div class="sect"><h3>'+ico("msg",14)+'Retouches demandées</h3>'+p.retouches.map(r=>'<p class="citation">'+esc(r.texte)+'<small>'+esc(r.qui)+', '+esc(quandTxt(r.quand))+'</small></p>').join("")+'</div>';
  const sj=(p.contenu&&p.contenu.sujets)||[];

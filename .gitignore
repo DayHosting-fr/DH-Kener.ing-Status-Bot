@@ -12,3 +12,4 @@ node_modules/
 data/
 .boite/
 .maquettes/
+outils/redacteur/.env

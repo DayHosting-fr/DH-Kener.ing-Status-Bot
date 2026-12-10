@@ -57,9 +57,37 @@ def _lien_ok(url) -> bool:
     return urlparse(str(url or "")).scheme in {"http", "https"}
 
 
+LIMITES = {"titre": 120, "texte": 2500, "bandeau.etiquette": 24, "bandeau.titre": 40, "bandeau.sous_titre": 70, "note_equipe": 600}
+LIMITE_TOTALE = 3800  # Discord refuse un message Components V2 de plus de 4000 caractères de texte
+
+
+def _texte_total(contenu: dict) -> int:
+    total = len(str(contenu.get("titre", ""))) + len(str(contenu.get("texte", "")))
+    for sujet in contenu.get("sujets", []):
+        if isinstance(sujet, dict) and sujet.get("garde") is not False:
+            total += len(str(sujet.get("titre", ""))) + len(str(sujet.get("texte", "")))
+    for champ in contenu.get("champs", []):
+        if isinstance(champ, dict):
+            total += len(str(champ.get("nom", ""))) + len(str(champ.get("valeur", "")))
+    for bouton in contenu.get("boutons", []):
+        if isinstance(bouton, dict):
+            total += len(str(bouton.get("description") or bouton.get("libelle", "")))
+    return total
+
+
 def contenu_valide(contenu: dict) -> dict:
     if not isinstance(contenu, dict):
         raise HTTPException(400, "Contenu invalide.")
+    for chemin, maximum in LIMITES.items():
+        valeur = contenu
+        for morceau in chemin.split("."):
+            valeur = valeur.get(morceau, "") if isinstance(valeur, dict) else ""
+        if len(str(valeur or "")) > maximum:
+            raise HTTPException(400, f"Texte trop long ({chemin} : {maximum} caractères au plus).")
+    if len(contenu.get("sujets", []) or []) > 8 or len(contenu.get("boutons", []) or []) > 5 or len(contenu.get("champs", []) or []) > 8:
+        raise HTTPException(400, "Trop de blocs : 8 sujets, 8 champs et 5 boutons au plus.")
+    if _texte_total(contenu) > LIMITE_TOTALE:
+        raise HTTPException(400, f"Message trop long pour Discord ({LIMITE_TOTALE} caractères au plus).")
     for cle in ("champs", "boutons", "sujets", "sources"):
         if not isinstance(contenu.get(cle, []), list):
             raise HTTPException(400, f"Liste {cle} invalide.")

@@ -113,3 +113,19 @@ def test_bandeau_et_sujets_dans_le_message(tmp_path, monkeypatch):
     assert "Gardé" in texte and "Retiré" not in texte and "https://minecraft.wiki" in texte
     with pytest.raises(HTTPException):
         publications.serialiser({"sujets": [{"titre": "x", "url": "javascript:alert(1)"}]})
+
+
+def test_limites_et_client_redacteur():
+    from outils.redacteur import problemes, prochain_lundi
+    from datetime import date
+    with pytest.raises(HTTPException):
+        publications.serialiser({"titre": "x" * 121})
+    with pytest.raises(HTTPException):
+        publications.serialiser({"titre": "x", "sujets": [{"titre": "y", "texte": "z" * 300}] * 8, "texte": "t" * 2500})
+    bon = {"titre": "La semaine n° 51", "texte": "Intro.", "bandeau": {"titre": "La semaine"}, "sources": ["https://minecraft.wiki"],
+           "sujets": [{"titre": "Minecraft", "texte": "Sorti.", "url": "https://minecraft.wiki"}]}
+    assert problemes(bon) == []
+    mauvais = dict(bon, texte="Sorti — enfin", sources=[])
+    assert any("Tiret" in p for p in problemes(mauvais)) and any("sources" in p for p in problemes(mauvais))
+    assert prochain_lundi(date(2026, 12, 10)) == date(2026, 12, 14)
+    assert prochain_lundi(date(2026, 12, 14)) == date(2026, 12, 21)
