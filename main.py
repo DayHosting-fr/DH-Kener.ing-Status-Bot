@@ -31,8 +31,8 @@ logging.getLogger().setLevel(logging.INFO)
 
 intents = disnake.Intents.all()
 
-with open('config.json', encoding="utf-8") as f:
-    configs = json.load(f)
+from utils.config import charger
+configs = charger()
 
 activity = disnake.Activity(
     name=configs.get("ACTIVITY_NAME", "Surveille DayHosting"),
@@ -127,7 +127,8 @@ def generate_self_signed_cert(cert_path="cert.pem", key_path="key.pem"):
 
 async def run_bot():
     token = configs.get("DISCORD_BOT_TOKEN", "")
-    if not token or "xxxxxxxxxx" in token:
+    # DH_NO_DISCORD=1 : panel seul, aucune connexion à Discord (dev, tests, agents).
+    if os.environ.get("DH_NO_DISCORD") or not token or "xxxxxxxxxx" in token or token == "A_REMPLIR":
         print("\n[Bot] Note: No Discord token configured in 'config.json'.")
         print("[Dashboard] Running standalone in preview mode for DayHosting DA.\n")
         return

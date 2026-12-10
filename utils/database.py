@@ -4,10 +4,10 @@ import json
 import os
 import asyncio
 
-with open('config.json', encoding="utf-8") as f:
-    config = json.load(f)
+import re
+from utils.config import cfg
 
-db_config = config.get('DATABASE', {})
+db_config = cfg('DATABASE', {}) or {}
 
 CREATE_TABLES_SQL = [
     """CREATE TABLE IF NOT EXISTS server_settings (
@@ -139,10 +139,55 @@ CREATE_TABLES_SQL = [
     );"""
 ]
 
+def _vers_sqlite(query: str) -> str:
+    """Traduit le peu de SQL MySQL utilisé ici vers SQLite (base locale de dev et de tests)."""
+    query = query.replace("%s", "?")
+    query = re.sub(r"\bINT\s+AUTO_INCREMENT\s+PRIMARY\s+KEY", "INTEGER PRIMARY KEY AUTOINCREMENT", query, flags=re.I)
+    query = re.sub(r"\bAUTO_INCREMENT\b", "", query, flags=re.I)
+    query = re.sub(r"\s+ON\s+UPDATE\s+CURRENT_TIMESTAMP", "", query, flags=re.I)
+    return query
+
+
 class Database:
     _pool = None
-    _use_sqlite = False
-    _sqlite_db_path = "packages/database/dayhosting.sqlite"
+    # DH_DB=sqlite force la base locale : obligatoire pour les tests et les agents (jamais la MySQL de prod).
+    _use_sqlite = os.environ.get("DH_DB", "").lower() == "sqlite"
+    _sqlite_db_path = os.environ.get("DH_SQLITE_PATH", "data/dev.sqlite")
+    _tables_cogs = []
+
+    @classmethod
+    def register_tables(cls, *sqls):
+        """Un cog déclare ses tables (CREATE TABLE IF NOT EXISTS) ; créées par init_db ou ensure_tables."""
+        cls._tables_cogs.extend(sqls)
+
+    @classmethod
+    async def ensure_tables(cls, *sqls):
+        for sql in sqls:
+            try:
+                await cls.execute(sql)
+            except Exception as e:
+                print(f"[Database Table Init Error]: {e}")
+
+    @classmethod
+    async def fetch_one(cls, query, params=None):
+        rows = await cls.fetch_all(query, params)
+        return rows[0] if rows else None
+
+    @classmethod
+    async def insert(cls, query, params=None) -> int:
+        """INSERT qui rend l'id créé."""
+        await cls.get_pool()
+        if cls._use_sqlite:
+            os.makedirs(os.path.dirname(cls._sqlite_db_path) or ".", exist_ok=True)
+            async with aiosqlite.connect(cls._sqlite_db_path) as db:
+                cur = await db.execute(_vers_sqlite(query), params or ())
+                await db.commit()
+                return cur.lastrowid
+        pool = await cls.get_pool()
+        async with pool.acquire() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute(query, params or ())
+                return cur.lastrowid
 
     @classmethod
     async def get_pool(cls):
@@ -165,10 +210,11 @@ class Database:
 
     @classmethod
     async def execute(cls, query, params=None):
-        query = query.replace("%s", "?") if cls._use_sqlite else query
         await cls.get_pool()
+        query = _vers_sqlite(query) if cls._use_sqlite else query
 
         if cls._use_sqlite:
+            os.makedirs(os.path.dirname(cls._sqlite_db_path) or ".", exist_ok=True)
             async with aiosqlite.connect(cls._sqlite_db_path) as db:
                 await db.execute(query, params or ())
                 await db.commit()
@@ -182,10 +228,11 @@ class Database:
 
     @classmethod
     async def fetch_all(cls, query, params=None):
-        query = query.replace("%s", "?") if cls._use_sqlite else query
         await cls.get_pool()
+        query = _vers_sqlite(query) if cls._use_sqlite else query
 
         if cls._use_sqlite:
+            os.makedirs(os.path.dirname(cls._sqlite_db_path) or ".", exist_ok=True)
             async with aiosqlite.connect(cls._sqlite_db_path) as db:
                 db.row_factory = aiosqlite.Row
                 async with db.execute(query, params or ()) as cursor:
@@ -201,7 +248,7 @@ class Database:
     @classmethod
     async def init_db(cls):
         print("[Database] Running schema migrations & table initializations...")
-        for sql in CREATE_TABLES_SQL:
+        for sql in CREATE_TABLES_SQL + cls._tables_cogs:
             try:
                 await cls.execute(sql)
             except Exception as e:
