@@ -88,5 +88,10 @@
       { "libelle": "Publicité", "type": "muet", "duree": "1j" },
       { "libelle": "Contenu choquant", "type": "bannir", "duree": null }
     ]
+  },
+  "REGLEMENT": {
+    "SALON_ID": 833482710042673152,
+    "SALON_PARTAGE": 833487952113696788,
+    "SALON_ENTRAIDE": 0
   }
 }
