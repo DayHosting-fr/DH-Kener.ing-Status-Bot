@@ -1,6 +1,8 @@
+import html
+import io
+
 import disnake
 from disnake.ext import commands
-import datetime
 from utils.database import Database
 
 class TicketButtonView(disnake.ui.View):
@@ -40,12 +42,18 @@ class TicketButtonView(disnake.ui.View):
         await channel.send(embed=embed, view=TicketControlView())
         await inter.response.send_message(f"Votre ticket a été créé avec succès: {channel.mention}", ephemeral=True)
 
+def est_staff(membre) -> bool:
+    return bool(getattr(membre, "guild_permissions", None) and membre.guild_permissions.manage_messages)
+
+
 class TicketControlView(disnake.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
     @disnake.ui.button(label="Prendre en charge (Claim)", style=disnake.ButtonStyle.success, custom_id="dh_claim_ticket", emoji="🖐️")
     async def claim_ticket(self, button: disnake.ui.Button, inter: disnake.MessageInteraction):
+        if not est_staff(inter.author):
+            return await inter.response.send_message("Réservé à l'équipe.", ephemeral=True)
         await Database.execute(
             "UPDATE tickets SET claimed_by = %s WHERE ticket_channel_id = %s",
             (str(inter.author.id), str(inter.channel.id))
@@ -56,6 +64,10 @@ class TicketControlView(disnake.ui.View):
 
     @disnake.ui.button(label="Fermer le Ticket", style=disnake.ButtonStyle.danger, custom_id="dh_close_ticket", emoji="🔒")
     async def close_ticket(self, button: disnake.ui.Button, inter: disnake.MessageInteraction):
+        ticket = await Database.fetch_one("SELECT user_id FROM tickets WHERE ticket_channel_id = %s", (str(inter.channel.id),))
+        auteur_du_ticket = ticket and str(ticket.get("user_id")) == str(inter.author.id)
+        if not (est_staff(inter.author) or auteur_du_ticket):
+            return await inter.response.send_message("Seuls l'équipe et l'auteur du ticket peuvent le fermer.", ephemeral=True)
         await inter.response.send_message("🔒 Fermeture du ticket et génération de la transcription HTML...")
         # Mark closed in DB
         await Database.execute(
@@ -81,21 +93,22 @@ class TicketsCog(commands.Cog):
         await inter.channel.send(embed=embed, view=TicketButtonView())
         await inter.response.send_message("Embed de tickets publié avec succès !", ephemeral=True)
 
-    @commands.slash_command(name="transcript", description="Générer une transcription propre du salon actuel")
+    @commands.slash_command(name="transcript", description="Générer une transcription propre du salon actuel", default_member_permissions=disnake.Permissions(manage_messages=True))
+    @commands.has_permissions(manage_messages=True)
     async def transcript(self, inter: disnake.ApplicationCommandInteraction):
-        await inter.response.defer()
+        await inter.response.defer(ephemeral=True)
         messages = await inter.channel.history(limit=200, oldest_first=True).flatten()
         
         html_lines = ["<!DOCTYPE html><html><head><meta charset='utf-8'><title>Transcript Ticket</title><style>body{background:#0b0f19;color:#fff;font-family:sans-serif;padding:20px;}.msg{background:#1e293b;margin:8px 0;padding:10px;border-radius:8px;}.author{color:#38bdf8;font-weight:bold;}.time{color:#94a3b8;font-size:0.8em;}</style></head><body>"]
-        html_lines.append(f"<h2>Transcript du salon #{inter.channel.name}</h2><hr>")
+        html_lines.append(f"<h2>Transcript du salon #{html.escape(inter.channel.name)}</h2><hr>")
         
         for msg in messages:
-            html_lines.append(f"<div class='msg'><span class='author'>{msg.author.display_name}</span> <span class='time'>[{msg.created_at.strftime('%Y-%m-%d %H:%M')}]</span><br>{msg.content}</div>")
+            html_lines.append(f"<div class='msg'><span class='author'>{html.escape(msg.author.display_name)}</span> <span class='time'>[{msg.created_at.strftime('%Y-%m-%d %H:%M')}]</span><br>{html.escape(msg.content)}</div>")
         
         html_lines.append("</body></html>")
         
         transcript_content = "\n".join(html_lines)
-        file = disnake.File(fp=disnake.utils.io.BytesIO(transcript_content.encode('utf-8')), filename=f"transcript-{inter.channel.name}.html")
+        file = disnake.File(fp=io.BytesIO(transcript_content.encode('utf-8')), filename=f"transcript-{inter.channel.name}.html")
         await inter.followup.send("📄 Voici la transcription de la conversation :", file=file)
 
 def setup(bot: commands.Bot):
