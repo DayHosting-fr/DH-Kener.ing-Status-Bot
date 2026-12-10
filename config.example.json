@@ -78,5 +78,15 @@
       "roles": 1448222839110111232,
       "salons": 1448222839110111232
     }
+  },
+  "MODERATION": {
+    "MP": true,
+    "SALON_SIGNALEMENTS": 1448222839110111232,
+    "PREDEFINIES": [
+      { "libelle": "Insultes", "type": "avertir", "duree": null },
+      { "libelle": "Spam", "type": "muet", "duree": "1h" },
+      { "libelle": "Publicité", "type": "muet", "duree": "1j" },
+      { "libelle": "Contenu choquant", "type": "bannir", "duree": null }
+    ]
   }
 }
