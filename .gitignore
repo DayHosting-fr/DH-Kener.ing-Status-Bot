@@ -10,3 +10,5 @@ message_id.txt
 .gemini/
 node_modules/
 data/
+.boite/
+.maquettes/

@@ -7,7 +7,9 @@ import json
 import os
 
 _RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_CHEMINS = [os.path.join(_RACINE, "config.json"), os.path.join(_RACINE, "config.example.json")]
+# DH_CONFIG force un fichier précis (les tests prennent config.example.json, jamais la vraie config).
+_CHEMINS = ([os.path.join(_RACINE, os.environ["DH_CONFIG"])] if os.environ.get("DH_CONFIG") else
+            [os.path.join(_RACINE, "config.json"), os.path.join(_RACINE, "config.example.json")])
 
 _config = None
 
