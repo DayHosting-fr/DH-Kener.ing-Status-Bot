@@ -8,8 +8,6 @@ from datetime import datetime, timezone
 import traceback
 from utils.database import Database
 
-
-# Charger la configuration depuis le fichier 'config.json'
 with open("config.json", encoding="utf-8") as f:
     configs = json.load(f)
 
@@ -21,20 +19,16 @@ HEADERS = {"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/js
 
 class KenerEmbed(commands.Cog):
     def __init__(self, bot: commands.Bot):
-        # Initialisation du bot et des variables de stockage pour le canal et le message
         self.bot = bot
         self.channel = None
         self.message = None
         self.session = None
 
     def cog_unload(self):
-        # Fermer la session aiohttp lors du déchargement du cog
         if self.session and not self.session.closed:
             asyncio.create_task(self.session.close())
 
-
     async def cog_load(self):
-        """Called when the cog is loaded."""
         if not self.session:
             timeout = aiohttp.ClientTimeout(total=10)
             self.session = aiohttp.ClientSession(headers=HEADERS, timeout=timeout)
@@ -48,7 +42,7 @@ class KenerEmbed(commands.Cog):
                         msg_id = int(f.read().strip())
                         self.message = await self.channel.fetch_message(msg_id)
             except Exception as e:
-                print(f"Could not fetch existing message: {e}")
+                pass
             
             if not self.message:
                 try:
@@ -57,18 +51,16 @@ class KenerEmbed(commands.Cog):
                     with open("message_id.txt", "w") as f:
                         f.write(str(self.message.id))
                 except Exception as e:
-                    print(f"Failed to create initial message: {e}")
+                    pass
 
         if not self.auto_update.is_running():
             self.auto_update.start()
 
     @commands.Cog.listener()
     async def on_ready(self):
-        # Ensure initialization even if loaded before on_ready
         await self.cog_load()
 
     async def fetch_data(self, endpoint, params=None):
-        # Fonction générique pour récupérer des données de l'API Kener v4 via aiohttp
         if not self.session:
             timeout = aiohttp.ClientTimeout(total=10)
             self.session = aiohttp.ClientSession(headers=HEADERS, timeout=timeout)
@@ -81,22 +73,17 @@ class KenerEmbed(commands.Cog):
                 response.raise_for_status()
                 return await response.json()
         except Exception as e:
-            print(f"Error fetching {endpoint}: {e}")
             return {}
 
     async def fetch_latest_data_point(self, monitor_tag):
-        # Récupère le dernier point de données pour obtenir le vrai statut (UP/DOWN)
         now = int(time.time() // 60 * 60)
-        # On essaie la minute actuelle puis la minute précédente
         for ts in [now, now - 60]:
             data = await self.fetch_data(f"monitors/{monitor_tag}/data/{ts}")
             if data and data.get("data"):
                 return data.get("data")
         return None
 
-
     async def create_embed(self):
-        # Fonction pour créer un embed avec les données de statut des serveurs
         embed = disnake.Embed(
             title=":satellite: État des serveurs",
             color=disnake.Color.blue(),
@@ -108,17 +95,12 @@ class KenerEmbed(commands.Cog):
         embed.description = ("Les statuts sur cette page sont actualisés toutes les 5 minutes. "
                              "\nUne version web est disponible [ici](https://status.dayhosting.fr)")
 
-        # Récupérer les données via les pages (v4)
         data_pages = await self.fetch_data("pages")
         pages = data_pages.get("pages", [])
-        
-        # LOGS POUR DÉBOGAGE
-        print(f"DEBUG: Nombre de pages récupérées : {len(pages)}")
 
-        # Si aucune page n'est récupérée, afficher un message d'erreur
         if not pages:
             embed = disnake.Embed(
-                title="Status des serveurs",
+                title=":satellite: État des serveurs",
                 description=("Une erreur est survenue lors de la récupération des pages de status, "
                              "merci de patienter quelques instants."),
                 color=disnake.Color.red(),
@@ -126,17 +108,13 @@ class KenerEmbed(commands.Cog):
             )
             return embed
 
-        # Récupérer tous les moniteurs pour faire le lien avec les tags
         data_monitors = await self.fetch_data("monitors")
         monitors_list = data_monitors.get("monitors", [])
         monitor_map = {m["tag"]: m for m in monitors_list if "tag" in m}
-        print(f"DEBUG: Nombre de moniteurs globaux récupérés : {len(monitors_list)}")
 
-        # Récupérer les incidents pour les messages d'état
         data_incidents = await self.fetch_data("incidents")
         incidents = data_incidents.get("incidents", [])
 
-        # Organiser les incidents par moniteur (tag)
         monitor_incidents = {}
         for incident in incidents:
             impacted = incident.get("monitors", [])
@@ -145,7 +123,6 @@ class KenerEmbed(commands.Cog):
                 if tag:
                     monitor_incidents.setdefault(tag, []).append(incident)
 
-        # Pré-charger les status réels pour tous les moniteurs en parallèle
         monitor_tags = []
         for page in pages:
             if page.get("page_title") in EXCLUDED_CATEGORIES:
@@ -155,11 +132,9 @@ class KenerEmbed(commands.Cog):
                 if tag and tag not in monitor_tags:
                     monitor_tags.append(tag)
         
-        print(f"DEBUG: Récupération des data points pour {len(monitor_tags)} moniteurs...")
         data_points_results = await asyncio.gather(*[self.fetch_latest_data_point(tag) for tag in monitor_tags])
         real_time_status = {tag: dp.get("status") for tag, dp in zip(monitor_tags, data_points_results) if dp}
 
-        # Ajouter chaque page et ses moniteurs à l'embed
         for page in pages:
             page_title = page.get("page_title", "Sans titre")
             mons = page.get("monitors", [])
@@ -167,7 +142,6 @@ class KenerEmbed(commands.Cog):
             if page_title in EXCLUDED_CATEGORIES:
                 continue
 
-            print(f"DEBUG: Page: {page_title} | Nombre de moniteurs : {len(mons)}")
             if not mons:
                 continue
                 
@@ -183,19 +157,13 @@ class KenerEmbed(commands.Cog):
                         continue
 
                     mon_data = monitor_map.get(tag) or (mon if isinstance(mon, dict) else {})
-                    
                     name = mon_data.get("name") or tag
                     
-                    # Utiliser le statut réel du data point si disponible, sinon le statut global
                     status = real_time_status.get(tag) or mon_data.get("status") or "UP"
                     status = str(status).upper()
                     
-                    print(f"DEBUG:   - Moniteur: {name} (Tag: {tag}) | Status: {status}")
-                    
                     icon = configs["STATUS_ICONS"].get(status, configs["STATUS_ICONS"].get("UNKNOWN", "❓"))
 
-
-                    # Ajouter des messages pour chaque incident lié au moniteur
                     incident_msgs = ""
                     for inc in monitor_incidents.get(tag, []):
                         try:
@@ -220,17 +188,15 @@ class KenerEmbed(commands.Cog):
                                 if inc_type == "MAINTENANCE":
                                     icon = configs["STATUS_ICONS"].get("MAINTENANCE", icon)
                         except Exception as e_inc:
-                            print(f"DEBUG:     - Erreur incident pour {tag}: {e_inc}")
+                            pass
                     
                     field_value += f"{icon} - {name}{incident_msgs}\n"
                 except Exception as e_mon:
-                    print(f"DEBUG:   - Erreur moniteur {mon}: {e_mon}")
+                    pass
 
             if field_value:
                 embed.add_field(name=page_title, value=field_value, inline=False)
 
-
-        # Ajouter une légende pour les icônes
         embed.add_field(
             name="Légende:",
             value=(
@@ -247,32 +213,29 @@ class KenerEmbed(commands.Cog):
 
     @tasks.loop(minutes=5)
     async def auto_update(self):
-        # Mise à jour automatique toutes les 60 secondes
         try:
             if self.message:
                 embed = await self.create_embed()
                 await self.message.edit(embed=embed)
             else:
-                # Try to recover message if lost
                 await self.cog_load()
         except Exception as e:
             error_trace = traceback.format_exc()
-            print(f"Error in auto_update loop: {e}")
-            # Log to DB
             query = "INSERT INTO bot_crashes (error_type, error_message, stack_trace, cog_name) VALUES (%s, %s, %s, %s)"
-            await Database.execute(query, ("TaskLoopError", str(e), error_trace, "KenerEmbed"))
+            try:
+                await Database.execute(query, ("TaskLoopError", str(e), error_trace, "KenerEmbed"))
+            except:
+                pass
 
     @commands.command(name="status_refresh")
     @commands.has_permissions(administrator=True)
     async def status_refresh(self, ctx):
-        """Force l'actualisation de l'embed de statut."""
         try:
             embed = await self.create_embed()
             if self.message:
                 await self.message.edit(embed=embed)
                 await ctx.send("✅ L'embed de statut a été actualisé avec succès !", delete_after=10)
             else:
-                # Si le message n'est pas trouvé, on essaie de le recharger/recréer via cog_load
                 await self.cog_load()
                 if self.message:
                     await ctx.send("⚠️ Le message était manquant mais a été recréé et actualisé.", delete_after=10)
@@ -288,15 +251,12 @@ class KenerEmbed(commands.Cog):
 
     @auto_update.before_loop
     async def before_auto(self):
-        # Attente que le bot soit prêt avant de démarrer la boucle
         await self.bot.wait_until_ready()
 
 def setup(bot: commands.Bot):
-    # Ajouter le cog au bot
     bot.add_cog(KenerEmbed(bot))
     print("KenerEmbed cog loaded.")
 
 def teardown(bot: commands.Bot):
-    # Supprimer le cog du bot
     bot.remove_cog("KenerEmbed")
     print("KenerEmbed cog unloaded.")

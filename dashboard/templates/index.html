@@ -1,52 +1,704 @@
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DayHosting | Panel Bot & Hub d'Administration</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dh: {
+                            bg: '#0b0f19',
+                            card: '#1e293b',
+                            cardBorder: '#334155',
+                            palette2: '#1D4ED8',
+                            palette3: '#0284c7',
+                            palette4: '#0f172a',
+                            accent: '#38bdf8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #0b0f19; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+        .dh-button {
+            background: linear-gradient(135deg, #1D4ED8 0%, #0284c7 100%);
+            color: white; font-weight: 600; padding: 0.6rem 1.4rem; border-radius: 9999px;
+            transition: all 0.3s ease; display: inline-flex; align-items: center; gap: 0.5rem;
+            box-shadow: 0 4px 14px 0 rgba(29, 78, 216, 0.39); cursor: pointer;
+        }
+        .dh-button:hover { transform: translateY(-2px); box-shadow: 0 6px 20px 0 rgba(29, 78, 216, 0.55); }
+        .dh-card {
+            background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.6); border-radius: 1rem; transition: all 0.3s ease;
+        }
+        .dh-card:hover { border-color: rgba(56, 189, 248, 0.4); }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0b0f19; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row overflow-x-hidden">
 
-{% block title %}Vue d'ensemble{% endblock %}
-{% block page_title %}Tableau de bord{% endblock %}
+    <!-- Sidebar Navigation -->
+    <aside class="w-full md:w-64 bg-dh-palette4 border-r border-dh-cardBorder flex flex-col shrink-0">
+        <div class="p-5 border-b border-dh-cardBorder flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <img src="https://dayhosting.fr/src/img/dh_icons/logo.png" alt="DayHosting Logo" class="h-9 w-9 object-contain">
+                <div>
+                    <span class="text-lg font-extrabold tracking-wide text-white block leading-none">DayHosting</span>
+                    <span class="text-[10px] text-dh-accent font-semibold tracking-wider uppercase">Hub & Bot Panel</span>
+                </div>
+            </div>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        </div>
 
-{% block content %}
-<div class="stats-grid">
-    <div class="stat-card" id="health-card">
-        <h3>État du Bot</h3>
-        <div class="value" id="health-status">Chargement...</div>
+        <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+            <button onclick="switchTab('overview')" id="nav-overview" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all bg-dh-palette2 text-white shadow-lg">
+                <i class="fa-solid fa-chart-pie w-5 text-center"></i><span>Vue d'ensemble</span>
+            </button>
+            <button onclick="switchTab('kener')" id="nav-kener" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
+                <i class="fa-solid fa-server w-5 text-center"></i><span>Statut Infrastructure</span>
+            </button>
+            <button onclick="switchTab('moderation')" id="nav-moderation" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
+                <i class="fa-solid fa-shield-halved w-5 text-center"></i><span>Modération & Casier</span>
+            </button>
+            <button onclick="switchTab('staff')" id="nav-staff" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
+                <i class="fa-solid fa-users-gear w-5 text-center"></i><span>RH Staff & Congés</span>
+            </button>
+            <button onclick="switchTab('alts')" id="nav-alts" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
+                <i class="fa-solid fa-network-wired w-5 text-center"></i><span>Doubles Comptes</span>
+            </button>
+            <button onclick="switchTab('tickets')" id="nav-tickets" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
+                <i class="fa-solid fa-ticket w-5 text-center"></i><span>Tickets Client</span>
+            </button>
+            <button onclick="switchTab('embeds')" id="nav-embeds" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
+                <i class="fa-solid fa-bullhorn w-5 text-center"></i><span>Embed Builder</span>
+            </button>
+            <button onclick="switchTab('logs')" id="nav-logs" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
+                <i class="fa-solid fa-list-check w-5 text-center"></i><span>Logs Système</span>
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-dh-cardBorder">
+            <a href="https://dayhosting.fr" target="_blank" class="dh-button w-full justify-center text-xs">
+                <span>Site dayhosting.fr</span>
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        <header class="h-16 bg-dh-bg/80 backdrop-blur-md border-b border-dh-cardBorder px-6 flex items-center justify-between sticky top-0 z-40">
+            <h1 id="page-title" class="text-lg font-bold text-white">Vue d'ensemble du Panel</h1>
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="bot-status-indicator">Bot Connecté</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="p-6 space-y-6 max-w-7xl mx-auto w-full">
+
+            <!-- 1. OVERVIEW PAGE -->
+            <section id="page-overview" class="page-content space-y-6">
+                <div class="dh-card p-8 relative overflow-hidden bg-gradient-to-r from-dh-card via-dh-palette4 to-slate-900">
+                    <div class="max-w-2xl">
+                        <span class="text-xs uppercase font-extrabold tracking-wider text-dh-accent bg-dh-accent/10 px-3 py-1 rounded-full border border-dh-accent/30">DayHosting Official Panel</span>
+                        <h2 class="text-3xl font-extrabold text-white mt-3 leading-tight">Partageons, Construisons, Hébergeons autrement.</h2>
+                        <p class="text-slate-400 mt-2 text-sm">Données en direct et supervision de la communauté DayHosting.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="dh-card p-5">
+                        <span class="text-xs font-semibold text-slate-400 uppercase">Latence WebSocket</span>
+                        <div class="text-2xl font-extrabold text-white mt-2" id="ov-ping">-- ms</div>
+                    </div>
+                    <div class="dh-card p-5">
+                        <span class="text-xs font-semibold text-slate-400 uppercase">Membres Serveur</span>
+                        <div class="text-2xl font-extrabold text-white mt-2" id="ov-members">--</div>
+                    </div>
+                    <div class="dh-card p-5">
+                        <span class="text-xs font-semibold text-slate-400 uppercase">Salons Gérés</span>
+                        <div class="text-2xl font-extrabold text-emerald-400 mt-2" id="ov-channels">--</div>
+                    </div>
+                    <div class="dh-card p-5">
+                        <span class="text-xs font-semibold text-slate-400 uppercase">Tickets Ouverts</span>
+                        <div class="text-2xl font-extrabold text-amber-400 mt-2" id="ov-tickets">--</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. KENER STATUS PAGE (Grouped Categories) -->
+            <section id="page-kener" class="page-content hidden space-y-6">
+                <div class="dh-card p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2"><i class="fa-solid fa-server text-emerald-400"></i>Supervision Infrastructure (status.dayhosting.fr)</h2>
+                        <button onclick="loadKener()" class="dh-button text-xs"><i class="fa-solid fa-rotate"></i> Actualiser</button>
+                    </div>
+                    <div id="kener-grouped-container" class="space-y-6"></div>
+                </div>
+            </section>
+
+            <!-- 3. MODERATION PAGE (Resolved Usernames & Actions) -->
+            <section id="page-moderation" class="page-content hidden space-y-6">
+                <div class="dh-card p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2"><i class="fa-solid fa-shield-halved text-dh-accent"></i>Casier Judiciaire & Sanctions</h2>
+                        <button onclick="openSanctionModal()" class="dh-button text-xs"><i class="fa-solid fa-plus"></i> Nouvelle Sanction</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr class="border-b border-slate-700 text-slate-400 text-xs font-semibold uppercase">
+                                    <th class="p-3">Utilisateur Cible</th>
+                                    <th class="p-3">Type</th>
+                                    <th class="p-3">Raison</th>
+                                    <th class="p-3">Modérateur</th>
+                                    <th class="p-3">Date</th>
+                                    <th class="p-3 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sanctions-tbody" class="divide-y divide-slate-800"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. STAFF RH PAGE -->
+            <section id="page-staff" class="page-content hidden space-y-6">
+                <div class="dh-card p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2"><i class="fa-solid fa-users-gear text-dh-accent"></i>RH Staff & Demandes d'Absence</h2>
+                        <button onclick="openNoteModal()" class="dh-button text-xs"><i class="fa-solid fa-note-sticky"></i> Ajouter Note Staff</button>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div>
+                            <h3 class="font-bold text-white mb-3 text-sm">Demandes d'Absences</h3>
+                            <div id="absences-container" class="space-y-3"></div>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white mb-3 text-sm">Notes de Direction</h3>
+                            <div id="notes-container" class="space-y-3"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. ALTS PAGE -->
+            <section id="page-alts" class="page-content hidden space-y-6">
+                <div class="dh-card p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2"><i class="fa-solid fa-network-wired text-dh-accent"></i>Doubles Comptes Détectés</h2>
+                        <button onclick="openAltLinkModal()" class="dh-button text-xs"><i class="fa-solid fa-link"></i> Lier un Double Compte</button>
+                    </div>
+                    <div id="alts-container" class="space-y-3"></div>
+                </div>
+            </section>
+
+            <!-- 6. TICKETS PAGE -->
+            <section id="page-tickets" class="page-content hidden space-y-6">
+                <div class="dh-card p-6">
+                    <h2 class="text-xl font-bold text-white mb-4 flex items-center gap-2"><i class="fa-solid fa-ticket text-dh-accent"></i>Tickets Support Client</h2>
+                    <div id="tickets-container" class="space-y-3"></div>
+                </div>
+            </section>
+
+            <!-- 7. EMBED BUILDER PAGE -->
+            <section id="page-embeds" class="page-content hidden space-y-6">
+                <div class="dh-card p-6">
+                    <h2 class="text-xl font-bold text-white mb-4 flex items-center gap-2"><i class="fa-solid fa-bullhorn text-dh-accent"></i>Générateur d'Annonces Discord Avancé</h2>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-xs text-slate-400 block mb-1">Salon Discord Target (ID)</label>
+                                <input type="text" id="emb-channel" placeholder="833488479450169344" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                            </div>
+                            <div>
+                                <label class="text-xs text-slate-400 block mb-1">Titre de l'Annonce</label>
+                                <input type="text" id="emb-title" placeholder="📢 Annonce Importante DayHosting" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                            </div>
+                            <div>
+                                <label class="text-xs text-slate-400 block mb-1">Message / Contenu</label>
+                                <textarea id="emb-desc" rows="4" placeholder="Votre message d'annonce ici..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm text-white"></textarea>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="text-xs text-slate-400 block mb-1">Couleur HEX</label>
+                                    <input type="color" id="emb-color" value="#1D4ED8" class="w-full h-10 bg-slate-900 border border-slate-700 rounded-lg p-1 cursor-pointer">
+                                </div>
+                                <div>
+                                    <label class="text-xs text-slate-400 block mb-1">Rôle à pinger (Optionnel)</label>
+                                    <input type="text" id="emb-ping" placeholder="ID de Rôle" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-xs text-slate-400 block mb-1">Planifier l'envoi (Optionnel)</label>
+                                <input type="datetime-local" id="emb-schedule" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                            </div>
+                            <div class="flex gap-3">
+                                <button onclick="sendEmbed()" class="dh-button text-xs flex-1 justify-center"><i class="fa-solid fa-paper-plane"></i> Envoyer Immédiatement</button>
+                            </div>
+                        </div>
+
+                        <!-- Embed Live Preview -->
+                        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+                            <span class="text-xs text-slate-500 uppercase font-bold tracking-wider block mb-3">Aperçu Discord en direct</span>
+                            <div class="border-l-4 border-blue-600 bg-[#2b2d31] p-4 rounded-r-lg space-y-2">
+                                <div class="flex items-center gap-2">
+                                    <img src="https://dayhosting.fr/src/img/dh_icons/logo.png" class="w-5 h-5 rounded-full">
+                                    <span class="text-xs font-bold text-white">DayHosting Bot</span>
+                                    <span class="text-[10px] bg-blue-600 text-white px-1 rounded font-semibold">BOT</span>
+                                </div>
+                                <h4 id="prev-title" class="font-bold text-white text-sm">📢 Titre d'annonce</h4>
+                                <p id="prev-desc" class="text-xs text-slate-300 whitespace-pre-wrap">Le contenu apparaitra ici...</p>
+                                <span class="text-[10px] text-slate-500 block pt-2 border-t border-slate-700/50">DayHosting Official Announcement • Aujourd'hui</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 8. SYSTEM LOGS PAGE -->
+            <section id="page-logs" class="page-content hidden space-y-6">
+                <div class="dh-card p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2"><i class="fa-solid fa-list-check text-dh-accent"></i>Logs Système & Evénements</h2>
+                        <button onclick="loadLogs()" class="dh-button text-xs"><i class="fa-solid fa-rotate"></i> Actualiser Logs</button>
+                    </div>
+                    <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 font-mono text-xs text-emerald-400 space-y-2 max-h-96 overflow-y-auto" id="logs-box">
+                        <p>[System] Initializing DayHosting Audit Logger...</p>
+                    </div>
+                </div>
+            </section>
+
+        </main>
     </div>
-    <div class="stat-card">
-        <h3>Annonces en attente</h3>
-        <div class="value" id="pending-ann">0</div>
-    </div>
-    <div class="stat-card">
-        <h3>Crashs récents (12h)</h3>
-        <div class="value" id="crash-count">0</div>
-    </div>
-</div>
 
-<div class="stats-grid">
-    <div class="stat-card">
-        <h3>Commandes Exécutées</h3>
-        <div class="value">Coming Soon</div>
+    <!-- MODALS -->
+
+    <!-- New Sanction Modal -->
+    <div id="modal-sanction" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 class="text-lg font-bold text-white">Nouvelle Sanction Disciplinaire</h3>
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">User ID Discord</label>
+                    <input type="text" id="sanc-userid" placeholder="371032843331043329" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Type de Sanction</label>
+                    <select id="sanc-type" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+                        <option value="WARN">WARN (Avertissement)</option>
+                        <option value="TIMEOUT">TIMEOUT (Exclusion temporaire)</option>
+                        <option value="KICK">KICK (Expulsion)</option>
+                        <option value="BAN">BAN (Bannissement)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Raison / Motif</label>
+                    <textarea id="sanc-reason" rows="3" placeholder="Non-respect du règlement..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white"></textarea>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button onclick="closeSanctionModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Annuler</button>
+                <button onclick="submitSanction()" class="dh-button text-xs"><i class="fa-solid fa-gavel"></i> Appliquer Sanction</button>
+            </div>
+        </div>
     </div>
-    <div class="stat-card">
-        <h3>Uptime</h3>
-        <div class="value">99.9%</div>
+
+    <!-- Edit Sanction Modal -->
+    <div id="modal-sanction-edit" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 class="text-lg font-bold text-white">Modifier la Sanction</h3>
+            <input type="hidden" id="sanc-edit-id">
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Type de Sanction</label>
+                    <select id="sanc-edit-type" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+                        <option value="WARN">WARN (Avertissement)</option>
+                        <option value="TIMEOUT">TIMEOUT (Exclusion temporaire)</option>
+                        <option value="KICK">KICK (Expulsion)</option>
+                        <option value="BAN">BAN (Bannissement)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Nouvelle Raison / Motif</label>
+                    <textarea id="sanc-edit-reason" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white"></textarea>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button onclick="closeSanctionEditModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Annuler</button>
+                <button onclick="submitEditSanction()" class="dh-button text-xs"><i class="fa-solid fa-save"></i> Enregistrer Modif</button>
+            </div>
+        </div>
     </div>
-</div>
 
-<script>
-    async function updateHomeStats() {
-        try {
-            const healthResp = await fetch('/api/health');
-            const healthData = await healthResp.json();
-            
-            const statsResp = await fetch('/api/stats');
-            const statsData = await statsResp.json();
+    <!-- Staff Note Modal -->
+    <div id="modal-note" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 class="text-lg font-bold text-white">Ajouter une Note de Direction Staff</h3>
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">User ID Staff</label>
+                    <input type="text" id="note-userid" placeholder="User ID Discord" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Note / Observation</label>
+                    <textarea id="note-text" rows="4" placeholder="Excellente implication durant la maintenance..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white"></textarea>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button onclick="document.getElementById('modal-note').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Annuler</button>
+                <button onclick="submitNote()" class="dh-button text-xs"><i class="fa-solid fa-save"></i> Enregistrer Note</button>
+            </div>
+        </div>
+    </div>
 
-            document.getElementById('health-status').innerText = healthData.status;
-            document.getElementById('health-card').className = `stat-card health-${healthData.status}`;
-            document.getElementById('crash-count').innerText = healthData.crashes_last_12h;
-            document.getElementById('pending-ann').innerText = statsData.pending_announcements;
-        } catch(e) { console.error(e); }
-    }
+    <!-- Alt Link Modal -->
+    <div id="modal-alt" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 class="text-lg font-bold text-white">Lier deux Comptes Discord</h3>
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Compte Principal (ID)</label>
+                    <input type="text" id="alt-primary" placeholder="User ID Principal" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Secondaire / Alt (ID)</label>
+                    <input type="text" id="alt-secondary" placeholder="User ID Secondaire" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white">
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button onclick="document.getElementById('modal-alt').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Annuler</button>
+                <button onclick="submitAltLink()" class="dh-button text-xs"><i class="fa-solid fa-link"></i> Lier les Comptes</button>
+            </div>
+        </div>
+    </div>
 
-    setInterval(updateHomeStats, 10000);
-    updateHomeStats();
-</script>
-{% endblock %}
+    <!-- JS Implementations -->
+    <script>
+        function switchTab(pageId) {
+            document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                btn.classList.remove('bg-dh-palette2', 'text-white', 'shadow-lg');
+                btn.classList.add('text-slate-400');
+            });
+
+            document.getElementById('page-' + pageId).classList.remove('hidden');
+            const activeNav = document.getElementById('nav-' + pageId);
+            if (activeNav) {
+                activeNav.classList.add('bg-dh-palette2', 'text-white', 'shadow-lg');
+                activeNav.classList.remove('text-slate-400');
+            }
+
+            if (pageId === 'overview') loadOverview();
+            if (pageId === 'kener') loadKener();
+            if (pageId === 'moderation') loadSanctions();
+            if (pageId === 'staff') loadStaff();
+            if (pageId === 'alts') loadAlts();
+            if (pageId === 'tickets') loadTickets();
+            if (pageId === 'logs') loadLogs();
+        }
+
+        async function loadOverview() {
+            try {
+                const res = await fetch('/api/overview');
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('ov-ping').innerText = data.bot.ping + ' ms';
+                    document.getElementById('ov-members').innerText = data.bot.member_count;
+                    document.getElementById('ov-channels').innerText = data.bot.channels_count;
+                    document.getElementById('ov-tickets').innerText = data.open_tickets;
+                }
+            } catch(e) {}
+        }
+
+        async function loadKener() {
+            const container = document.getElementById('kener-grouped-container');
+            container.innerHTML = '<div class="text-slate-400 text-sm">Chargement Kener API...</div>';
+            try {
+                const res = await fetch('/api/kener/status');
+                const data = await res.json();
+                container.innerHTML = '';
+                const groups = data.grouped || [];
+                groups.forEach(g => {
+                    let groupHtml = `
+                        <div class="space-y-3">
+                            <h3 class="text-sm uppercase font-extrabold tracking-wider text-dh-accent flex items-center gap-2">
+                                <i class="fa-solid fa-layer-group"></i> ${g.category}
+                            </h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    `;
+                    g.services.forEach(s => {
+                        groupHtml += `
+                            <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex justify-between items-center">
+                                <div>
+                                    <span class="font-bold text-white text-sm block">${s.name}</span>
+                                    <span class="text-xs text-slate-500">Tag: ${s.tag || 'Service'}</span>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">${s.status}</span>
+                            </div>
+                        `;
+                    });
+                    groupHtml += `</div></div>`;
+                    container.innerHTML += groupHtml;
+                });
+            } catch(e) { container.innerHTML = '<div class="text-red-400 text-sm">Erreur Kener API</div>'; }
+        }
+
+        async function loadSanctions() {
+            try {
+                const res = await fetch('/api/moderation/sanctions');
+                const data = await res.json();
+                const tbody = document.getElementById('sanctions-tbody');
+                tbody.innerHTML = '';
+                (data.sanctions || []).forEach(s => {
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-800/30 transition-colors">
+                            <td class="p-3 font-semibold text-white">${s.user_name || s.user_id}</td>
+                            <td class="p-3"><span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 text-xs font-bold">${s.type}</span></td>
+                            <td class="p-3 text-slate-300">${s.reason}</td>
+                            <td class="p-3 text-slate-400">${s.moderator_name || s.moderator_id}</td>
+                            <td class="p-3 text-slate-500 text-xs">${new Date(s.timestamp).toLocaleString('fr-FR')}</td>
+                            <td class="p-3 text-right flex justify-end gap-2">
+                                <button onclick="openSanctionEditModal(${s.id}, '${s.type}', \`${s.reason.replace(/`/g, '')}\`)" class="px-2 py-1 rounded bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 text-xs font-semibold transition-all"><i class="fa-solid fa-pen"></i> Éditer</button>
+                                <button onclick="deleteSanction(${s.id})" class="px-2 py-1 rounded bg-red-600/30 hover:bg-red-600/50 text-red-300 text-xs font-semibold transition-all"><i class="fa-solid fa-trash"></i> Supprimer</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch(e) {}
+        }
+
+        function openSanctionModal() { document.getElementById('modal-sanction').classList.remove('hidden'); document.getElementById('modal-sanction').classList.add('flex'); }
+        function closeSanctionModal() { document.getElementById('modal-sanction').classList.add('hidden'); document.getElementById('modal-sanction').classList.remove('flex'); }
+        
+        async function submitSanction() {
+            const user_id = document.getElementById('sanc-userid').value;
+            const type = document.getElementById('sanc-type').value;
+            const reason = document.getElementById('sanc-reason').value;
+            if(!user_id || !reason) return alert('Veuillez remplir tous les champs !');
+
+            const res = await fetch('/api/moderation/sanction/create', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ user_id, type, reason })
+            });
+            const data = await res.json();
+            if(data.success) {
+                alert('✅ Sanction appliquée !');
+                closeSanctionModal();
+                loadSanctions();
+            }
+        }
+
+        function openSanctionEditModal(id, type, reason) {
+            document.getElementById('sanc-edit-id').value = id;
+            document.getElementById('sanc-edit-type').value = type;
+            document.getElementById('sanc-edit-reason').value = reason;
+            document.getElementById('modal-sanction-edit').classList.remove('hidden');
+            document.getElementById('modal-sanction-edit').classList.add('flex');
+        }
+        function closeSanctionEditModal() { document.getElementById('modal-sanction-edit').classList.add('hidden'); document.getElementById('modal-sanction-edit').classList.remove('flex'); }
+
+        async function submitEditSanction() {
+            const sanction_id = parseInt(document.getElementById('sanc-edit-id').value);
+            const type = document.getElementById('sanc-edit-type').value;
+            const reason = document.getElementById('sanc-edit-reason').value;
+
+            const res = await fetch('/api/moderation/sanction/edit', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ sanction_id, type, reason })
+            });
+            const data = await res.json();
+            if(data.success) {
+                alert('✅ Sanction modifiée avec succès !');
+                closeSanctionEditModal();
+                loadSanctions();
+            }
+        }
+
+        async function deleteSanction(sanction_id) {
+            if(!confirm('Êtes-vous sûr de vouloir supprimer cette sanction ?')) return;
+
+            const res = await fetch('/api/moderation/sanction/delete', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ sanction_id })
+            });
+            const data = await res.json();
+            if(data.success) {
+                alert('✅ Sanction supprimée !');
+                loadSanctions();
+            }
+        }
+
+        async function loadStaff() {
+            try {
+                const resAbs = await fetch('/api/staff/absences');
+                const dataAbs = await resAbs.json();
+                const absCont = document.getElementById('absences-container');
+                absCont.innerHTML = '';
+                (dataAbs.absences || []).forEach(a => {
+                    absCont.innerHTML += `
+                        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex justify-between items-center text-xs">
+                            <div>
+                                <span class="font-bold text-white block">Staff: ${a.user_name || a.user_id}</span>
+                                <span class="text-slate-400">${a.start_date} → ${a.end_date} | ${a.reason}</span>
+                            </div>
+                            <span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 font-bold">${a.status}</span>
+                        </div>
+                    `;
+                });
+
+                const resNotes = await fetch('/api/staff/notes');
+                const dataNotes = await resNotes.json();
+                const notesCont = document.getElementById('notes-container');
+                notesCont.innerHTML = '';
+                (dataNotes.notes || []).forEach(n => {
+                    notesCont.innerHTML += `
+                        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs space-y-1">
+                            <div class="flex justify-between text-slate-400">
+                                <span>Staff: <b class="text-white">${n.user_name || n.user_id}</b></span>
+                                <span>Auteur: ${n.author_name || n.author_id}</span>
+                            </div>
+                            <p class="text-slate-300 font-medium">${n.note}</p>
+                        </div>
+                    `;
+                });
+            } catch(e) {}
+        }
+
+        function openNoteModal() { document.getElementById('modal-note').classList.remove('hidden'); document.getElementById('modal-note').classList.add('flex'); }
+        async function submitNote() {
+            const user_id = document.getElementById('note-userid').value;
+            const note = document.getElementById('note-text').value;
+            if(!user_id || !note) return alert('Veuillez remplir tous les champs !');
+
+            const res = await fetch('/api/staff/notes/create', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ user_id, note })
+            });
+            const data = await res.json();
+            if(data.success) {
+                alert('✅ Note enregistrée !');
+                document.getElementById('modal-note').classList.add('hidden');
+                loadStaff();
+            }
+        }
+
+        async function loadAlts() {
+            try {
+                const res = await fetch('/api/alts');
+                const data = await res.json();
+                const cont = document.getElementById('alts-container');
+                cont.innerHTML = '';
+                (data.alts || []).forEach(a => {
+                    cont.innerHTML += `
+                        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex justify-between items-center text-xs">
+                            <span class="text-slate-300 font-mono">Principal: <b class="text-white">${a.primary_user_name || a.primary_user_id}</b> 🔗 Alt: <b class="text-dh-accent">${a.alt_user_name || a.alt_user_id}</b></span>
+                            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">${a.type}</span>
+                        </div>
+                    `;
+                });
+            } catch(e) {}
+        }
+
+        function openAltLinkModal() { document.getElementById('modal-alt').classList.remove('hidden'); document.getElementById('modal-alt').classList.add('flex'); }
+        async function submitAltLink() {
+            const primary_user_id = document.getElementById('alt-primary').value;
+            const alt_user_id = document.getElementById('alt-secondary').value;
+            if(!primary_user_id || !alt_user_id) return alert('Veuillez remplir les deux IDs !');
+
+            const res = await fetch('/api/alts/link', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ primary_user_id, alt_user_id })
+            });
+            const data = await res.json();
+            if(data.success) {
+                alert('✅ Comptes liés !');
+                document.getElementById('modal-alt').classList.add('hidden');
+                loadAlts();
+            }
+        }
+
+        async function loadTickets() {
+            try {
+                const res = await fetch('/api/tickets');
+                const data = await res.json();
+                const cont = document.getElementById('tickets-container');
+                cont.innerHTML = '';
+                (data.tickets || []).forEach(t => {
+                    cont.innerHTML += `
+                        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 flex justify-between items-center text-xs">
+                            <div>
+                                <span class="font-bold text-white text-sm block">Ticket #${t.id} - ${t.subject || 'Support'}</span>
+                                <span class="text-slate-400">Client: ${t.user_name || t.user_id} | Statut: <b class="text-emerald-400">${t.status}</b></span>
+                            </div>
+                            <span class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 font-mono">Channel: ${t.ticket_channel_id}</span>
+                        </div>
+                    `;
+                });
+            } catch(e) {}
+        }
+
+        async function sendEmbed() {
+            const channel_id = document.getElementById('emb-channel').value;
+            const title = document.getElementById('emb-title').value;
+            const description = document.getElementById('emb-desc').value;
+            const color = document.getElementById('emb-color').value;
+            const ping_role_id = document.getElementById('emb-ping').value;
+            const scheduled_at = document.getElementById('emb-schedule').value;
+            if (!channel_id || !title || !description) return alert('Veuillez remplir tous les champs !');
+
+            try {
+                const res = await fetch('/api/embeds/send', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ channel_id, title, description, color, ping_role_id, scheduled_at })
+                });
+                const data = await res.json();
+                if (data.success) alert('✅ ' + data.message);
+                else alert('❌ Erreur: ' + data.detail);
+            } catch(e) { alert('❌ Erreur envoi'); }
+        }
+
+        async function loadLogs() {
+            try {
+                const res = await fetch('/api/logs');
+                const data = await res.json();
+                const box = document.getElementById('logs-box');
+                box.innerHTML = '';
+                (data.logs || []).forEach(l => {
+                    box.innerHTML += `<p>[${l.timestamp}] [${l.level}] ${l.message}</p>`;
+                });
+            } catch(e) {}
+        }
+
+        document.getElementById('emb-title').addEventListener('input', (e) => {
+            document.getElementById('prev-title').innerText = e.target.value || '📢 Titre d\'annonce';
+        });
+        document.getElementById('emb-desc').addEventListener('input', (e) => {
+            document.getElementById('prev-desc').innerText = e.target.value || 'Le contenu apparaitra ici...';
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadOverview();
+        });
+    </script>
+</body>
+</html>

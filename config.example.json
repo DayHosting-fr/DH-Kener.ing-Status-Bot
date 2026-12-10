@@ -1,0 +1,49 @@
+{
+  "_COMMENTAIRE_KENER": "Info sur votre serveur Kener",
+  "KENER_API_URL": "https://status.dayhosting.fr",
+  "KENER_API_KEY": "A_REMPLIR",
+
+  "_COMMENTAIRE_BOT": "Info sur le bot Discord",
+  "DISCORD_BOT_TOKEN": "A_REMPLIR",
+  "COMMAND_PREFIX": "!!",
+  "CHANNEL_ID": 833488479450169344,
+  "GUILD_ID": 833439085950664714,
+  "ACTIVITY_NAME": "Surveille DayHosting",
+
+  "_COMMENTAIRE_ICONS": "Icones des statuts",
+  "STATUS_ICONS": {
+    "UP": "<a:dh_online_bot:1369989959150206986>",
+    "ACTIVE": "<a:dh_online_bot:1369989959150206986>",
+    "DOWN": "<a:dh_offline_bot:1369990018633830401>",
+    "DEGRADED": "<a:dh_warning_bot:1369990072690020472>",
+    "MAINTENANCE": "<a:dh_maintenance_bot:1369989917756624987>",
+    "UNKNOWN": "<a:dh_warning_bot:1369990072690020472>"
+  },
+
+  "_COMMENTAIRE_IMAGES": "Images du bot Discord",
+  "AUTHOR_ICON": "https://status.dayhosting.fr/uploads/1aac2edd-4137-4d4d-80de-595b4a63c5ad-DH_sans_fond-removebg-preview.png?size=128",
+
+  "_COMMENTAIRE_FILTERS": "Filtres pour les moniteurs",
+  "EXCLUDED_CATEGORIES": ["Home"],
+  "defcon_channel_name": "『🛠️』status",
+  "notify_roles": {
+    "1": 841787186558926898,
+    "2": 836686960381657148,
+    "3": 841790986014425118
+  },
+  "DATABASE": {
+    "HOST": "database.dayhosting.fr",
+    "PORT": 3308,
+    "USER": "A_REMPLIR",
+    "PASS": "A_REMPLIR",
+    "NAME": "s34_bot-discord"
+  },
+  "DASHBOARD": {
+    "PORT": 25601,
+    "ROLE_ID": 833439687111999528,
+    "URL": "https://node02.dayhosting.fr:25601",
+    "CLIENT_ID": "1206361539762987138",
+    "CLIENT_SECRET": "A_REMPLIR",
+    "SESSION_SECRET": "A_REMPLIR"
+  }
+}

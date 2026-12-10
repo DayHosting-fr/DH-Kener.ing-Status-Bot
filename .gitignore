@@ -1,7 +1,11 @@
 /venv/
+.venv/
 /.github/
-/cogs/__pycache__/
+__pycache__/
+*.pyc
 config.json
 message_id.txt
+*.pem
 .idea
-.gemini/
+.gemini/
+node_modules/
