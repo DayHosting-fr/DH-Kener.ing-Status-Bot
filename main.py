@@ -47,7 +47,8 @@ bot = commands.Bot(
     intents=intents,
     activity=activity,
     test_guilds=test_guilds,
-    sync_commands_debug=True
+    # Jamais de @everyone ou @here venu d'un texte extérieur (Kener, agent, membre).
+    allowed_mentions=disnake.AllowedMentions(everyone=False, users=True, roles=True, replied_user=False),
 )
 bot.help_command = None
 

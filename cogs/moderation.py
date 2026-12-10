@@ -1,5 +1,6 @@
 """Commandes de modération du serveur DayHosting."""
 
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -265,7 +266,10 @@ class Moderation(commands.Cog):
 
     @tasks.loop(minutes=1)
     async def verifier_tempbans(self):
-        await expirer_tempbans(self.bot)
+        try:
+            await expirer_tempbans(self.bot)
+        except Exception:
+            logging.exception("[Moderation] fin des bannissements temporaires en échec")
 
     @verifier_tempbans.before_loop
     async def attendre_bot(self):

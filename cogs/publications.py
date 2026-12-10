@@ -1,6 +1,7 @@
 """Envoi differe des publications validees par le panel."""
 from __future__ import annotations
 
+import logging
 import time
 from datetime import datetime, timezone
 
@@ -45,7 +46,10 @@ class Publications(commands.Cog):
 
     @tasks.loop(minutes=1)
     async def verifier_publications(self):
-        await traiter_publications(self.bot)
+        try:
+            await traiter_publications(self.bot)
+        except Exception:
+            logging.exception("[Publications] boucle en échec")
 
     @verifier_publications.before_loop
     async def attendre_bot(self):
