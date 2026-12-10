@@ -23,7 +23,9 @@ async def traiter_publications(bot) -> None:
     )
     for ligne in lignes:
         try:
-            salon_id = int(ligne.get("salon_id") or cfg_id("PUBLICATIONS.SALON_ANNONCES_ID", 836215977452109834))
+            salon_id = int(ligne.get("salon_id")
+                           or (ligne.get("type") == "newsletter" and cfg_id("PUBLICATIONS.SALON_NEWSLETTER_ID"))
+                           or cfg_id("PUBLICATIONS.SALON_ANNONCES_ID", 836215977452109834))
             salon = bot.get_channel(salon_id) or await bot.fetch_channel(salon_id)
             contenu, embed, fichier, carte = construire(ligne)
             message = await salon.send(content=contenu, embed=embed, file=fichier, components=[carte],

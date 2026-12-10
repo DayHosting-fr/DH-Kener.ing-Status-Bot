@@ -29,7 +29,8 @@ def test_transitions_publication_et_rendu_components_v2(tmp_path, monkeypatch):
         validee = await publications.valider(identifiant, datetime.now(timezone.utc).isoformat(), "13")
         assert validee["etat"] == "validee"
         modifiee = await publications.modifier(identifiant, {"titre": "Titre corrige"}, "13")
-        assert modifiee["etat"] == "a_valider"
+        assert modifiee["etat"] == "validee"  # l'équipe garde sa validation en corrigeant
+        assert (await publications.modifier(identifiant, {"titre": "Version agent"}, "agent"))["etat"] == "a_valider"
         _, embed, fichier, carte = construire(modifiee)
         assert embed is None and fichier is None
         assert carte.to_component_dict()["type"] == 17
@@ -66,3 +67,49 @@ def test_cog_ne_publie_que_les_publications_validees_a_l_heure(tmp_path, monkeyp
         assert (await publications.publication(brouillon))["etat"] == "a_rediger"
 
     asyncio.run(scenario())
+
+
+def test_dates_retouches_refus_et_remise(tmp_path, monkeypatch):
+    _base_sqlite(tmp_path, monkeypatch)
+    contenu = {"titre": "Annonce", "texte": "Texte", "couleur": "#c6460f"}
+    demain = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+
+    async def scenario():
+        with pytest.raises(HTTPException) as passe:
+            await publications.creer("annonce", "idee", "1", date_prevue=(datetime.now(timezone.utc) - timedelta(days=1)).isoformat())
+        assert passe.value.status_code == 409
+        sans_date = await publications.creer("annonce", "", "1", etat="a_valider", contenu=contenu)
+        with pytest.raises(HTTPException) as erreur:
+            await publications.valider(sans_date, None, "2")
+        assert erreur.value.status_code == 400
+        identifiant = await publications.creer("annonce", "idee", "1", etat="a_valider", contenu=contenu, date_prevue=demain)
+        assert (await publications.valider(identifiant, None, "2"))["etat"] == "validee"
+        assert (await publications.retoucher(identifiant, "Plus court", "2"))["etat"] == "a_rediger"
+        assert [r["texte"] for r in await publications.retouches_ouvertes(identifiant)] == ["Plus court"]
+        await publications.fermer_retouches(identifiant)
+        assert await publications.retouches_ouvertes(identifiant) == []
+        await Database.execute("UPDATE publications SET etat = 'a_valider' WHERE id = %s", (identifiant,))
+        refusee = await publications.refuser(identifiant, "2", "Déjà annoncé")
+        assert refusee["etat"] == "refusee" and refusee["motif"] == "Déjà annoncé"
+        assert (await publications.remettre(identifiant, "2"))["etat"] == "a_valider"
+        liste = await publications.liste_complete(lambda i: f"nom-{i}")
+        ligne = next(l for l in liste if l["id"] == identifiant)
+        assert ligne["contenu"]["titre"] == "Annonce" and ligne["auteur"] == "nom-1"
+        assert {"remise", "refus", "retouche", "validation", "creation"} <= {h["quoi"] for h in ligne["historique"]}
+
+    asyncio.run(scenario())
+
+
+def test_bandeau_et_sujets_dans_le_message(tmp_path, monkeypatch):
+    from utils import banniere_publication
+    monkeypatch.setattr(banniere_publication, "MEDIAS", tmp_path)
+    image = banniere_publication.dessiner("Minecraft", "Un titre très long qui doit tenir sur deux lignes au plus dans le bandeau", "Sous-titre")
+    assert image.size == (1100, 423)
+    contenu = {"titre": "La semaine n° 51", "texte": "Intro", "bandeau": {"etiquette": "Newsletter", "titre": "La semaine", "sous_titre": "x"},
+               "sujets": [{"titre": "Gardé", "texte": "a", "url": "https://minecraft.wiki"}, {"titre": "Retiré", "texte": "b", "garde": False}]}
+    _, _, fichier, carte = construire({"contenu_json": publications.serialiser(contenu)})
+    assert fichier is not None and fichier.filename.startswith("bandeau-")
+    texte = str(carte.to_component_dict())
+    assert "Gardé" in texte and "Retiré" not in texte and "https://minecraft.wiki" in texte
+    with pytest.raises(HTTPException):
+        publications.serialiser({"sujets": [{"titre": "x", "url": "javascript:alert(1)"}]})

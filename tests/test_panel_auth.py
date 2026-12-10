@@ -35,3 +35,9 @@ def test_oauth_state_est_obligatoire_et_la_page_refus_echappe_le_pseudo():
     assert client.get("/callback?code=faux&state=autre", follow_redirects=False).status_code == 307
     from dashboard.auth import page_refus
     assert "<script>" not in page_refus({"username": "<script>", "id": "1"})
+
+
+def test_page_publications_demande_une_connexion():
+    client = TestClient(dashboard.app)
+    reponse = client.get("/publications", follow_redirects=False)
+    assert reponse.status_code in (302, 307) and reponse.headers["location"] == "/login"

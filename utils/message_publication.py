@@ -7,6 +7,8 @@ from urllib.parse import urlparse
 
 import disnake
 
+from utils.banniere_publication import fichier_bandeau
+
 
 RACINE = Path(__file__).resolve().parents[1]
 MEDIAS = RACINE / "data" / "medias"
@@ -27,14 +29,31 @@ def construire(publication: dict):
     composants = []
     fichier = None
     image = donnees.get("image")
+    chemin = None
     if image:
         chemin = (MEDIAS / Path(str(image)).name).resolve()
-        if chemin.parent == MEDIAS.resolve() and chemin.is_file():
-            fichier = disnake.File(chemin, filename=chemin.name)
-            composants.append(disnake.ui.MediaGallery(disnake.MediaGalleryItem(f"attachment://{chemin.name}")))
+        if chemin.parent != MEDIAS.resolve() or not chemin.is_file():
+            chemin = None
+    elif isinstance(donnees.get("bandeau"), dict) and donnees["bandeau"].get("titre"):
+        chemin = fichier_bandeau(donnees["bandeau"])
+    if chemin:
+        fichier = disnake.File(chemin, filename=chemin.name)
+        composants.append(disnake.ui.MediaGallery(disnake.MediaGalleryItem(f"attachment://{chemin.name}")))
     titre = donnees.get("titre") or publication.get("titre") or "DayHosting"
     texte = donnees.get("texte") or ""
     composants.append(disnake.ui.TextDisplay(f"## {titre}\n{texte}"))
+    for sujet in donnees.get("sujets", []):
+        if sujet.get("garde") is False:
+            continue
+        composants.append(disnake.ui.Separator())
+        bloc = disnake.ui.TextDisplay(f"**{sujet.get('titre', '')}**\n{sujet.get('texte', '')}")
+        url = str(sujet.get("url") or "")
+        if urlparse(url).scheme in {"http", "https"}:
+            composants.append(disnake.ui.Section(bloc, accessory=disnake.ui.Button(style=disnake.ButtonStyle.link, label="Lire", url=url)))
+        else:
+            composants.append(bloc)
+    if donnees.get("champs"):
+        composants.append(disnake.ui.Separator())
     for champ in donnees.get("champs", []):
         composants.append(disnake.ui.TextDisplay(f"**{champ.get('nom', '')}**\n{champ.get('valeur', '')}"))
     if donnees.get("boutons"):

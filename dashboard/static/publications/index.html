@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Publications Discord | DayHosting</title>
+<link rel="icon" href="/static/publications/logo.png">
+<link rel="stylesheet" href="/static/publications/app.css?v=1">
+</head><body>
+<header>
+ <div class="l1"><h1>Publications Discord</h1><span class="compteur" id="compteur"></span>
+  <div class="nav" id="navmois"><button type="button" id="prec" aria-label="Mois précédent"><i data-i="chl"></i></button><strong id="moisNom"></strong><button type="button" id="suiv" aria-label="Mois suivant"><i data-i="chr"></i></button></div>
+  <div class="droite"><button class="btn prim" type="button" id="btnIdee"><i data-i="plus"></i>Nouvelle idée</button><a class="btn discret" href="/"><i data-i="out"></i>Panel</a></div></div>
+ <div class="onglets"><div class="tabs" role="tablist">
+  <button role="tab" data-v="cal" aria-selected="true"><i data-i="cal"></i>Calendrier</button>
+  <button role="tab" data-v="red" aria-selected="false"><i data-i="edit"></i>Rédaction <span class="pt" id="ptRed" hidden></span></button>
+  <button role="tab" data-v="regl" aria-selected="false"><i data-i="regl"></i>Réglages</button></div>
+  <div class="filtre" role="group" aria-label="Afficher"><button type="button" data-f="tout" aria-pressed="true">Tout</button><button type="button" data-f="annonce" aria-pressed="false"><i data-i="mega"></i>Annonces</button><button type="button" data-f="newsletter" aria-pressed="false"><i data-i="news"></i>Newsletter</button></div></div>
+</header>
+<main id="v-cal" class="vue"><section class="cal" aria-label="Calendrier"><div class="jours"><div>lun.</div><div>mar.</div><div>mer.</div><div>jeu.</div><div>ven.</div><div>sam.</div><div>dim.</div></div><div class="grille" id="grille"></div></section>
+ <div class="legende"><span><i class="c a_valider"></i>À valider</span><span><i class="c validee"></i>Programmée</span><span><i class="c a_rediger"></i>Idée ou en rédaction</span><span><i class="c publiee"></i>Publiée</span><span>Clique pour ouvrir, glisse sur un autre jour pour changer la date.</span></div>
+ <p class="sansdate" id="sansDate" hidden></p></main>
+<section id="v-red" class="vue" hidden>
+ <nav class="liste" id="liste" aria-label="Publications"></nav>
+ <section class="scene" aria-label="Aperçu Discord"><div class="barre"><b id="salon"></b><small id="salonSujet"></small>
+  <div class="bascule" role="group" aria-label="Taille"><button type="button" data-t="pc" aria-pressed="true"><i data-i="desk"></i>Ordinateur</button><button type="button" data-t="tel" aria-pressed="false"><i data-i="phone"></i>Téléphone</button></div></div>
+  <div class="astuce" id="astuce"></div>
+  <div class="ecran" id="ecran"><div class="cadre" id="cadre"></div></div></section>
+ <aside class="dossier" id="dossier"></aside></section>
+<section id="v-regl" class="vue" hidden><div class="panneau"><h2>Réglages</h2><p>Lus dans la configuration du bot (section PUBLICATIONS de config.json).</p><div id="reglages"></div></div></section>
+<dialog id="dlgIdee"><form method="dialog"><h2>Nouvelle idée</h2><p>Quelques lignes suffisent. Le Rédacteur cherche les infos, écrit le message et prépare le bandeau. Rien ne part sans validation.</p>
+ <div class="choix"><label><input type="radio" name="type" value="annonce" checked>Annonce</label><label><input type="radio" name="type" value="newsletter">Sujet de newsletter</label></div>
+ <div class="champ"><label for="iTexte">Ce qu'il faut dire</label><textarea id="iTexte" maxlength="2000" placeholder="Ex. : les sauvegardes passent à 14 jours sur les serveurs de jeux, sans changer le prix."></textarea></div>
+ <div class="champ duo"><div><label for="iDate">Pour le</label><input id="iDate" type="date"></div><div><label for="iHeure">À</label><input id="iHeure" type="time" value="18:00"></div></div>
+ <div class="pied"><button class="btn" value="annuler">Annuler</button><button class="btn prim" value="ok"><i data-i="send"></i>Envoyer au Rédacteur</button></div></form></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/publications/app.js?v=1"></script>
+</body></html>

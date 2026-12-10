@@ -767,6 +767,7 @@ class PublicationIdee(BaseModel):
     type: str
     idee: str
     titre: Optional[str] = None
+    date_prevue: Optional[str] = None
 
 
 class PublicationModification(BaseModel):
@@ -774,15 +775,21 @@ class PublicationModification(BaseModel):
     contenu: Optional[dict] = None
     salon_id: Optional[str] = None
     role_ping_id: Optional[str] = None
+    date_prevue: Optional[str] = None
 
 
 class PublicationValidation(BaseModel):
-    date_prevue: str
+    date_prevue: Optional[str] = None
+
+
+class PublicationTexte(BaseModel):
+    texte: str = ""
 
 
 class PublicationBrouillon(BaseModel):
     titre: Optional[str] = None
     contenu: dict
+    date_prevue: Optional[str] = None
 
 
 class PropositionPublication(BaseModel):
@@ -816,9 +823,76 @@ async def lister_publications(type: Optional[str] = None, etat: Optional[str] = 
     return await Database.fetch_all("SELECT * FROM publications" + where + " ORDER BY modifie_le DESC, id DESC", tuple(valeurs))
 
 
+def nom_membre(identifiant) -> str:
+    """Pseudo affiché dans le panel ; l'identifiant Discord si le bot ne connaît pas la personne."""
+    if identifiant in (None, ""):
+        return ""
+    if str(identifiant) == "agent":
+        return "Rédacteur"
+    try:
+        guild = bot.get_guild(int(config.get("GUILD_ID", 0))) if bot else None
+        membre = guild.get_member(int(identifiant)) if guild else None
+        if membre:
+            return membre.display_name
+    except (TypeError, ValueError):
+        pass
+    return str(identifiant)
+
+
+def nom_salon(identifiant: int) -> str:
+    salon = bot.get_channel(identifiant) if bot and identifiant else None
+    return salon.name if salon else (str(identifiant) if identifiant else "")
+
+
+@app.get("/publications")
+async def page_publications(request: Request):
+    user = request.session.get("user")
+    if not user or not isinstance(user, dict) or "id" not in user:
+        return RedirectResponse("/login")
+    if not await verifier_staff(request):
+        return HTMLResponse(page_refus(user), status_code=403)
+    with open("dashboard/static/publications/index.html", encoding="utf-8") as f:
+        return HTMLResponse(f.read())
+
+
+@app.get("/api/publications/tout")
+async def publications_tout(_=Depends(exiger_staff)):
+    return await publications.liste_complete(nom_membre)
+
+
+@app.get("/api/publications/reglages")
+async def publications_reglages(request: Request, _=Depends(exiger_staff)):
+    from utils.config import cfg_id
+    annonces = cfg_id("PUBLICATIONS.SALON_ANNONCES_ID", 836215977452109834)
+    newsletter = cfg_id("PUBLICATIONS.SALON_NEWSLETTER_ID") or annonces
+    role = cfg_id("PUBLICATIONS.ROLE_PING_ID")
+    guild = bot.get_guild(int(config.get("GUILD_ID", 0))) if bot else None
+    role_obj = guild.get_role(role) if guild and role else None
+    jeton = str(cfg("PANEL.JETON_AGENT", "") or "")
+    return {"salon_annonces": nom_salon(annonces), "salon_newsletter": nom_salon(newsletter),
+            "role_ping": role_obj.name if role_obj else ("" if not role else str(role)),
+            "agent_configure": bool(jeton) and jeton != "A_REMPLIR",
+            "guild_id": str(config.get("GUILD_ID", "")), "salon_annonces_id": str(annonces), "salon_newsletter_id": str(newsletter),
+            "moi": nom_membre(auteur_panel(request))}
+
+
+@app.get("/api/publications/medias/{nom}")
+async def media_publication(nom: str, _=Depends(exiger_staff)):
+    from fastapi.responses import FileResponse
+    chemin = (publications.MEDIAS / os.path.basename(nom)).resolve()
+    if chemin.parent != publications.MEDIAS.resolve() or not chemin.is_file():
+        raise HTTPException(404, "Image introuvable.")
+    return FileResponse(chemin, media_type="image/png")
+
+
 @app.post("/api/publications")
 async def creer_idee(donnees: PublicationIdee, request: Request, _=Depends(exiger_staff)):
-    identifiant = await publications.creer(donnees.type, donnees.idee, auteur_panel(request), titre=donnees.titre)
+    from utils.config import cfg_id
+    if not donnees.idee.strip():
+        raise HTTPException(400, "Décris l'idée en une ou deux phrases.")
+    ping = cfg_id("PUBLICATIONS.ROLE_PING_ID") if donnees.type == "annonce" else 0
+    identifiant = await publications.creer(donnees.type, donnees.idee.strip(), auteur_panel(request), titre=donnees.titre,
+                                           date_prevue=donnees.date_prevue, role_ping_id=str(ping) if ping else None)
     return {"id": identifiant, "etat": "a_rediger"}
 
 
@@ -828,13 +902,34 @@ async def modifier_publication(identifiant: int, donnees: PublicationModificatio
 
 
 @app.post("/api/publications/{identifiant}/valider")
-async def valider_publication(identifiant: int, donnees: PublicationValidation, request: Request, _=Depends(exiger_staff)):
-    return await publications.valider(identifiant, donnees.date_prevue, auteur_panel(request))
+async def valider_publication(identifiant: int, request: Request, donnees: Optional[PublicationValidation] = None, _=Depends(exiger_staff)):
+    return await publications.valider(identifiant, donnees.date_prevue if donnees else None, auteur_panel(request))
 
 
 @app.post("/api/publications/{identifiant}/refuser")
-async def refuser_publication(identifiant: int, request: Request, _=Depends(exiger_staff)):
-    return await publications.refuser(identifiant, auteur_panel(request))
+async def refuser_publication(identifiant: int, request: Request, donnees: Optional[PublicationTexte] = None, _=Depends(exiger_staff)):
+    return await publications.refuser(identifiant, auteur_panel(request), donnees.texte if donnees else "")
+
+
+@app.post("/api/publications/{identifiant}/retouche")
+async def retoucher_publication(identifiant: int, donnees: PublicationTexte, request: Request, _=Depends(exiger_staff)):
+    return await publications.retoucher(identifiant, donnees.texte, auteur_panel(request))
+
+
+@app.post("/api/publications/{identifiant}/remettre")
+async def remettre_publication(identifiant: int, request: Request, _=Depends(exiger_staff)):
+    return await publications.remettre(identifiant, auteur_panel(request))
+
+
+@app.post("/api/publications/{identifiant}/rediger")
+async def faire_rediger(identifiant: int, request: Request, _=Depends(exiger_staff)):
+    """Une idée proposée par un membre part chez le Rédacteur."""
+    actuelle = await publications.publication(identifiant)
+    if actuelle["etat"] != "idee":
+        raise HTTPException(409, "Seule une idée reçue peut partir en rédaction.")
+    await Database.execute("UPDATE publications SET etat = 'a_rediger' WHERE id = %s", (identifiant,))
+    await publications.historique(identifiant, auteur_panel(request), "envoi au Rédacteur")
+    return await publications.publication(identifiant)
 
 
 @app.delete("/api/publications/{identifiant}")
@@ -875,7 +970,10 @@ async def ignorer_proposition(identifiant: int, _=Depends(exiger_staff)):
 async def agent_lister_publications(request: Request):
     await exiger_agent(request)
     await publications.initialiser()
-    return await Database.fetch_all("SELECT * FROM publications WHERE etat = 'a_rediger' ORDER BY id")
+    lignes = await Database.fetch_all("SELECT * FROM publications WHERE etat = 'a_rediger' ORDER BY id")
+    for ligne in lignes:
+        ligne["retouches"] = await publications.retouches_ouvertes(ligne["id"])
+    return lignes
 
 
 @app.post("/api/agent/publications/{identifiant}/brouillon")
@@ -884,15 +982,20 @@ async def agent_brouillon(identifiant: int, donnees: PublicationBrouillon, reque
     actuelle = await publications.publication(identifiant)
     if actuelle["etat"] != "a_rediger":
         raise HTTPException(409, "Cette publication n'attend pas de brouillon.")
-    resultat = await publications.modifier(identifiant, {"titre": donnees.titre, "contenu": donnees.contenu}, "agent")
+    champs = {"titre": donnees.titre, "contenu": donnees.contenu}
+    if donnees.date_prevue and not actuelle.get("date_prevue"):
+        champs["date_prevue"] = donnees.date_prevue
+    resultat = await publications.modifier(identifiant, champs, "agent")
     await Database.execute("UPDATE publications SET etat = 'a_valider' WHERE id = %s", (identifiant,))
+    await publications.fermer_retouches(identifiant)
     return {**resultat, "etat": "a_valider"}
 
 
 @app.post("/api/agent/newsletters")
 async def agent_newsletter(donnees: PublicationBrouillon, request: Request):
     await exiger_agent(request)
-    identifiant = await publications.creer("newsletter", "", "agent", etat="a_valider", contenu=donnees.contenu, titre=donnees.titre)
+    identifiant = await publications.creer("newsletter", "", "agent", etat="a_valider", contenu=donnees.contenu, titre=donnees.titre,
+                                           date_prevue=donnees.date_prevue)
     return {"id": identifiant, "etat": "a_valider"}
 
 
