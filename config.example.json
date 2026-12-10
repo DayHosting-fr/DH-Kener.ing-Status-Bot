@@ -88,5 +88,16 @@
       { "libelle": "Publicité", "type": "muet", "duree": "1j" },
       { "libelle": "Contenu choquant", "type": "bannir", "duree": null }
     ]
+  },
+  "PANEL": {
+    "CLIENT_ID": "1206361539762987138",
+    "CLIENT_SECRET": "A_REMPLIR",
+    "SESSION_SECRET": "A_REMPLIR",
+    "ROLES_STAFF": [833439687111999528],
+    "PROPRIETAIRES": [],
+    "JETON_AGENT": ""
+  },
+  "PUBLICATIONS": {
+    "SALON_ANNONCES_ID": 836215977452109834
   }
 }
