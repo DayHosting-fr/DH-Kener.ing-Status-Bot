@@ -45,5 +45,15 @@
     "CLIENT_ID": "1206361539762987138",
     "CLIENT_SECRET": "A_REMPLIR",
     "SESSION_SECRET": "A_REMPLIR"
+  },
+  "MODERATION": {
+    "MP": true,
+    "SALON_SIGNALEMENTS": 0,
+    "PREDEFINIES": [
+      { "libelle": "Insultes", "type": "avertir", "duree": null },
+      { "libelle": "Spam", "type": "muet", "duree": "1h" },
+      { "libelle": "Publicit?", "type": "muet", "duree": "1j" },
+      { "libelle": "Contenu choquant", "type": "bannir", "duree": null }
+    ]
   }
 }
