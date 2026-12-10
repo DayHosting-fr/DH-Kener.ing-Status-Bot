@@ -1,4 +1,5 @@
-from fastapi import FastAPI, Request, Depends, HTTPException
+import secrets
+from fastapi import FastAPI, Request, Depends, HTTPException, UploadFile
 from fastapi.responses import RedirectResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -7,7 +8,10 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 import json, httpx, datetime, os, asyncio
 from pydantic import BaseModel
 from typing import List, Optional
+from utils.config import charger, cfg
 from utils.database import Database
+from dashboard.auth import exiger_staff, page_refus, url_connexion, terminer_connexion, verifier_staff
+from dashboard import publications
 
 CACHE_FILE = "dashboard_cache.json"
 DASHBOARD_CACHE = {
@@ -36,12 +40,38 @@ load_cache()
 bot = None # Disnake Bot instance set by main.py
 log_handler = None # Logging handler set by main.py
 
-with open('config.json', encoding="utf-8") as f:
-    config = json.load(f)
+config = charger()
 
 app = FastAPI(title="DayHosting Dashboard API")
-app.add_middleware(SessionMiddleware, secret_key=config['DASHBOARD']['SESSION_SECRET'])
-app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=["127.0.0.1"])
+
+
+@app.middleware("http")
+async def proteger_api(request: Request, call_next):
+    if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/agent/"):
+        try:
+            await exiger_staff(request)
+        except HTTPException as erreur:
+            return JSONResponse({"detail": erreur.detail}, status_code=erreur.status_code)
+    return await call_next(request)
+
+
+def _secret_session() -> str:
+    """Secret des cookies de session ; jamais une valeur connue d'avance (sinon on peut forger une session staff)."""
+    secret = str(cfg("PANEL.SESSION_SECRET", cfg("DASHBOARD.SESSION_SECRET", "")) or "")
+    if len(secret) < 32 or secret == "A_REMPLIR":
+        print("[Panel] PANEL.SESSION_SECRET absent ou trop court : secret aléatoire, les sessions tombent au redémarrage.")
+        return secrets.token_hex(32)
+    return secret
+
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=_secret_session(),
+    https_only=str(cfg("DASHBOARD.URL", "")).startswith("https://"),
+    same_site="lax",
+    max_age=7 * 24 * 3600,
+)
 
 if not os.path.exists("dashboard/static"): os.makedirs("dashboard/static", exist_ok=True)
 if not os.path.exists("dashboard/templates"): os.makedirs("dashboard/templates", exist_ok=True)
@@ -49,9 +79,9 @@ if not os.path.exists("dashboard/templates"): os.makedirs("dashboard/templates",
 app.mount("/static", StaticFiles(directory="dashboard/static"), name="static")
 templates = Jinja2Templates(directory="dashboard/templates")
 
-CLIENT_ID = config['DASHBOARD']['CLIENT_ID']
-CLIENT_SECRET = config['DASHBOARD']['CLIENT_SECRET']
-ROLE_ID = str(config['DASHBOARD']['ROLE_ID'])
+CLIENT_ID = str(cfg("PANEL.CLIENT_ID", cfg("DASHBOARD.CLIENT_ID", "")))
+CLIENT_SECRET = str(cfg("PANEL.CLIENT_SECRET", cfg("DASHBOARD.CLIENT_SECRET", "")))
+ROLE_ID = str(cfg("PANEL.ROLES_STAFF", [cfg("DASHBOARD.ROLE_ID", "")])[0])
 
 # Pydantic Schemas for Form Actions
 class SanctionRequest(BaseModel):
@@ -105,7 +135,9 @@ async def root(request: Request):
         request.session.clear()
         return templates.TemplateResponse("login.html", {"request": request})
     
-    if not await check_user_role(request.session.get("access_token"), user):
+    if not await verifier_staff(request):
+        return HTMLResponse(page_refus(user), status_code=403)
+    if False:
         username = user.get('username', 'Utilisateur')
         uid = user.get('id', 'Inconnu')
         return HTMLResponse(f"""
@@ -136,15 +168,14 @@ async def root(request: Request):
 
 @app.get("/login")
 async def login(request: Request):
-    host = request.headers.get("host", "localhost:25601")
-    scheme = "https" if "node02.dayhosting.fr" in host else "http"
-    redirect_uri = f"{scheme}://{host}/callback"
-    return RedirectResponse(
-        f"https://discord.com/api/oauth2/authorize?client_id={CLIENT_ID}&redirect_uri={redirect_uri}&response_type=code&scope=identify guilds.members.read"
-    )
+    return RedirectResponse(url_connexion(request))
 
 @app.get("/callback")
-async def callback(request: Request, code: str):
+async def callback(request: Request, code: str, state: str | None = None):
+    await terminer_connexion(request, code, state)
+    return RedirectResponse("/")
+
+async def _ancienne_callback_inutilisee(request: Request, code: str):
     host = request.headers.get("host", "localhost:25601")
     scheme = "https" if "node02.dayhosting.fr" in host else "http"
     redirect_uri = f"{scheme}://{host}/callback"
@@ -185,12 +216,10 @@ async def check_user_role(access_token, user_data):
     if not user_id_str: return False
 
     guild_id = str(config.get("GUILD_ID"))
-    allowed_roles = [ROLE_ID]
-    for r in config.get("notify_roles", {}).values():
-        allowed_roles.append(str(r))
+    allowed_roles = {str(role) for role in cfg("PANEL.ROLES_STAFF", [])}
     
-    owner_id = str(config.get("DISCORD_CLIENT_OWNER_ID", ""))
-    if owner_id and user_id_str == owner_id: return True
+    owner_ids = {str(owner) for owner in cfg("PANEL.PROPRIETAIRES", [])}
+    if user_id_str in owner_ids: return True
 
     async with httpx.AsyncClient() as client:
         headers = {'Authorization': f'Bearer {access_token}'}
@@ -206,11 +235,9 @@ async def check_user_role(access_token, user_data):
                 try: guild = await bot.fetch_guild(int(guild_id))
                 except: pass
             if guild:
-                if str(guild.owner_id) == user_id_str: return True
                 try:
                     member = guild.get_member(int(user_id_str)) or await guild.fetch_member(int(user_id_str))
                     if member:
-                        if member.guild_permissions.administrator or member.guild_permissions.manage_guild: return True
                         m_roles = [str(r.id) for r in member.roles]
                         if any(r in allowed_roles for r in m_roles): return True
                 except: pass
@@ -734,3 +761,159 @@ async def set_exclusions(data: ExclusionsUpdate):
     with open('config.json', 'w', encoding="utf-8") as f:
         json.dump(conf, f, indent=2, ensure_ascii=False)
     return {"status": "success"}
+
+
+class PublicationIdee(BaseModel):
+    type: str
+    idee: str
+    titre: Optional[str] = None
+
+
+class PublicationModification(BaseModel):
+    titre: Optional[str] = None
+    contenu: Optional[dict] = None
+    salon_id: Optional[str] = None
+    role_ping_id: Optional[str] = None
+
+
+class PublicationValidation(BaseModel):
+    date_prevue: str
+
+
+class PublicationBrouillon(BaseModel):
+    titre: Optional[str] = None
+    contenu: dict
+
+
+class PropositionPublication(BaseModel):
+    contenu: dict
+    raison: str = ""
+
+
+def auteur_panel(request: Request) -> str:
+    return str(request.session["user"]["id"])
+
+
+async def exiger_agent(request: Request) -> None:
+    import secrets
+    attendu = str(cfg("PANEL.JETON_AGENT", ""))
+    recu = request.headers.get("Authorization", "").removeprefix("Bearer ")
+    if not attendu or not secrets.compare_digest(attendu, recu):
+        raise HTTPException(401, "Jeton agent invalide.")
+
+
+@app.get("/api/publications")
+async def lister_publications(type: Optional[str] = None, etat: Optional[str] = None, _=Depends(exiger_staff)):
+    await publications.initialiser()
+    clauses, valeurs = [], []
+    if type:
+        clauses.append("type = %s")
+        valeurs.append(type)
+    if etat:
+        clauses.append("etat = %s")
+        valeurs.append(etat)
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
+    return await Database.fetch_all("SELECT * FROM publications" + where + " ORDER BY modifie_le DESC, id DESC", tuple(valeurs))
+
+
+@app.post("/api/publications")
+async def creer_idee(donnees: PublicationIdee, request: Request, _=Depends(exiger_staff)):
+    identifiant = await publications.creer(donnees.type, donnees.idee, auteur_panel(request), titre=donnees.titre)
+    return {"id": identifiant, "etat": "a_rediger"}
+
+
+@app.put("/api/publications/{identifiant}")
+async def modifier_publication(identifiant: int, donnees: PublicationModification, request: Request, _=Depends(exiger_staff)):
+    return await publications.modifier(identifiant, donnees.model_dump(exclude_none=True), auteur_panel(request))
+
+
+@app.post("/api/publications/{identifiant}/valider")
+async def valider_publication(identifiant: int, donnees: PublicationValidation, request: Request, _=Depends(exiger_staff)):
+    return await publications.valider(identifiant, donnees.date_prevue, auteur_panel(request))
+
+
+@app.post("/api/publications/{identifiant}/refuser")
+async def refuser_publication(identifiant: int, request: Request, _=Depends(exiger_staff)):
+    return await publications.refuser(identifiant, auteur_panel(request))
+
+
+@app.delete("/api/publications/{identifiant}")
+async def supprimer_publication(identifiant: int, _=Depends(exiger_staff)):
+    actuelle = await publications.publication(identifiant)
+    if actuelle["etat"] == "publiee":
+        raise HTTPException(409, "Une publication publiee ne peut pas etre supprimee.")
+    await Database.execute("DELETE FROM publications WHERE id = %s", (identifiant,))
+    return {"supprimee": identifiant}
+
+
+@app.get("/api/publications/{identifiant}/apercu")
+async def apercu_publication(identifiant: int, _=Depends(exiger_staff)):
+    from utils.message_publication import construire
+    contenu, embed, fichier, carte = construire(await publications.publication(identifiant))
+    return {"content": contenu, "embed": embed.to_dict() if embed else None,
+            "components": [carte.to_component_dict()], "flags": {"is_components_v2": True},
+            "fichier": fichier.filename if fichier else None}
+
+
+@app.post("/api/publications/propositions/{identifiant}/appliquer")
+async def appliquer_proposition(identifiant: int, request: Request, _=Depends(exiger_staff)):
+    proposition = await Database.fetch_one("SELECT * FROM publications_propositions WHERE id = %s AND etat = 'ouverte'", (identifiant,))
+    if not proposition:
+        raise HTTPException(404, "Proposition introuvable.")
+    await publications.modifier(proposition["publication_id"], {"contenu": json.loads(proposition["contenu_propose"])}, auteur_panel(request))
+    await Database.execute("UPDATE publications_propositions SET etat = 'appliquee' WHERE id = %s", (identifiant,))
+    return {"etat": "appliquee"}
+
+
+@app.post("/api/publications/propositions/{identifiant}/ignorer")
+async def ignorer_proposition(identifiant: int, _=Depends(exiger_staff)):
+    await Database.execute("UPDATE publications_propositions SET etat = 'ignoree' WHERE id = %s AND etat = 'ouverte'", (identifiant,))
+    return {"etat": "ignoree"}
+
+
+@app.get("/api/agent/publications")
+async def agent_lister_publications(request: Request):
+    await exiger_agent(request)
+    await publications.initialiser()
+    return await Database.fetch_all("SELECT * FROM publications WHERE etat = 'a_rediger' ORDER BY id")
+
+
+@app.post("/api/agent/publications/{identifiant}/brouillon")
+async def agent_brouillon(identifiant: int, donnees: PublicationBrouillon, request: Request):
+    await exiger_agent(request)
+    actuelle = await publications.publication(identifiant)
+    if actuelle["etat"] != "a_rediger":
+        raise HTTPException(409, "Cette publication n'attend pas de brouillon.")
+    resultat = await publications.modifier(identifiant, {"titre": donnees.titre, "contenu": donnees.contenu}, "agent")
+    await Database.execute("UPDATE publications SET etat = 'a_valider' WHERE id = %s", (identifiant,))
+    return {**resultat, "etat": "a_valider"}
+
+
+@app.post("/api/agent/newsletters")
+async def agent_newsletter(donnees: PublicationBrouillon, request: Request):
+    await exiger_agent(request)
+    identifiant = await publications.creer("newsletter", "", "agent", etat="a_valider", contenu=donnees.contenu, titre=donnees.titre)
+    return {"id": identifiant, "etat": "a_valider"}
+
+
+@app.post("/api/agent/publications/{identifiant}/propositions")
+async def agent_proposer(identifiant: int, donnees: PropositionPublication, request: Request):
+    await exiger_agent(request)
+    actuelle = await publications.publication(identifiant)
+    if actuelle["etat"] != "validee":
+        raise HTTPException(409, "Seule une publication validee accepte une proposition.")
+    proposition_id = await Database.insert(
+        "INSERT INTO publications_propositions (publication_id, contenu_propose, raison, cree_par) VALUES (%s, %s, %s, 'agent')",
+        (identifiant, publications.serialiser(donnees.contenu), donnees.raison),
+    )
+    return {"id": proposition_id, "etat": "ouverte"}
+
+
+@app.post("/api/agent/images")
+async def agent_image(image: UploadFile, request: Request):
+    await exiger_agent(request)
+    return {"image": await publications.televerser_image(image)}
+
+
+# Les anciens endpoints ne sont plus accessibles ni listes dans OpenAPI.
+app.router.routes[:] = [route for route in app.router.routes if route.path != "/api/embeds/send" and not route.path.startswith("/api/announcements")]
