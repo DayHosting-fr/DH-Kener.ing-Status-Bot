@@ -88,5 +88,20 @@
       { "libelle": "Publicité", "type": "muet", "duree": "1j" },
       { "libelle": "Contenu choquant", "type": "bannir", "duree": null }
     ]
+  },
+  "ETAT": {
+    "SALON_ID": 833488479450169344,
+    "ROLE_ALERTES": 1370787507129815113,
+    "KENER_API_URL": "https://status.dayhosting.fr",
+    "KENER_API_KEY": "A_REMPLIR",
+    "STATUS_ICONS": {
+      "UP": "<a:dh_online_bot:1369989959150206986>",
+      "ACTIVE": "<a:dh_online_bot:1369989959150206986>",
+      "DOWN": "<a:dh_offline_bot:1369990018633830401>",
+      "DEGRADED": "<a:dh_warning_bot:1369990072690020472>",
+      "MAINTENANCE": "<a:dh_maintenance_bot:1369989917756624987>",
+      "UNKNOWN": "<a:dh_warning_bot:1369990072690020472>"
+    },
+    "EXCLUDED_CATEGORIES": ["Home"]
   }
 }
