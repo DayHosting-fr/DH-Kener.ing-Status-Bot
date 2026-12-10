@@ -58,7 +58,7 @@ class AccueilCog(commands.Cog):
             await salon.send(embed=embed, file=fichier, allowed_mentions=disnake.AllowedMentions.none())
 
         age = datetime.now(timezone.utc) - membre.created_at
-        alerte = " Oui, compte récent." if age.days < 7 else ""
+        alerte = " Attention : compte créé il y a moins de 7 jours." if age.days < 7 else ""
         await journaliser(self.bot, "membres", "Arrivée d'un membre", f"{membre.mention} a rejoint le serveur.{alerte}", [
             ("Âge du compte", f"{age.days} jour(s)"),
         ], auteur=membre)

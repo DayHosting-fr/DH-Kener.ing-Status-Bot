@@ -85,7 +85,10 @@ class AutomodCog(commands.Cog):
         return total
 
     async def appliquer(self, message, raison):
-        await message.delete()
+        try:
+            await message.delete()
+        except Exception:
+            pass
         bot_id = getattr(getattr(self.bot, "user", None), "id", 0)
         await Database.insert(
             "INSERT INTO sanctions (user_id, guild_id, moderator_id, type, reason) VALUES (%s, %s, %s, %s, %s)",

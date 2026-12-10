@@ -1,5 +1,7 @@
 """Route de l'Infini : compteur persistant et indulgent."""
+import asyncio
 import re
+from collections import defaultdict
 
 import disnake
 from disnake.ext import commands
@@ -28,6 +30,8 @@ def _ids(chemin: str):
 class RouteInfiniCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+        # Un verrou par salon : deux membres qui postent le même nombre en même temps ne passent pas tous les deux.
+        self.verrous = defaultdict(asyncio.Lock)
 
     async def etat(self, salon_id: int):
         ligne = await Database.fetch_one("SELECT dernier_nombre, dernier_auteur, record FROM route_infini WHERE salon_id = %s", (str(salon_id),))
@@ -50,8 +54,10 @@ class RouteInfiniCog(commands.Cog):
     async def on_message(self, message):
         if message.author.bot or getattr(message.channel, "id", 0) != cfg_id("ROUTE_INFINI.SALON_ID"):
             return
-        if self.exempte(message.author):
-            return
+        async with self.verrous[message.channel.id]:
+            await self._traiter(message)
+
+    async def _traiter(self, message):
         dernier, auteur, record = await self.etat(message.channel.id)
         match = NOMBRE_INITIAL.match(message.content or "")
         nombre = int(match.group(1)) if match else None
@@ -60,7 +66,13 @@ class RouteInfiniCog(commands.Cog):
         if match and not discussion and match.group(0).strip() != (message.content or "").strip():
             valide = False
         if not valide:
-            await message.delete()
+            # Les animateurs ne sont jamais sanctionnés : leur message reste, le compteur ne bouge pas.
+            if self.exempte(message.author):
+                return None
+            try:
+                await message.delete()
+            except disnake.HTTPException:
+                pass
             avertissement = await message.channel.send("Nombre invalide. La route continue sans remise à zéro.", delete_after=5)
             if cfg("ROUTE_INFINI.REMISE_A_ZERO", False):
                 depart = int(cfg("ROUTE_INFINI.DEPART", 32))
@@ -70,8 +82,12 @@ class RouteInfiniCog(commands.Cog):
         await self.sauvegarder(message.channel.id, nombre, message.author.id, record)
         await message.add_reaction("✅")
 
-    @commands.slash_command(name="route", description="Affiche l'état de la Route de l'Infini")
+    @commands.slash_command(name="route", description="Route de l'Infini")
     async def route(self, inter):
+        pass
+
+    @route.sub_command(name="etat", description="Affiche le nombre actuel et le record")
+    async def route_etat(self, inter):
         dernier, _, record = await self.etat(inter.channel.id)
         await inter.response.send_message(f"Nombre actuel : **{dernier}**\nRecord : **{record}**", ephemeral=True)
 
