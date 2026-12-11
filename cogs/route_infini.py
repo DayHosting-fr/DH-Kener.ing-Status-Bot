@@ -6,7 +6,7 @@ from collections import defaultdict
 import disnake
 from disnake.ext import commands
 
-from utils.config import cfg, cfg_id
+from utils.config import cfg, cfg_id, module_actif
 from utils.database import Database
 
 
@@ -52,7 +52,7 @@ class RouteInfiniCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message):
-        if message.author.bot or getattr(message.channel, "id", 0) != cfg_id("ROUTE_INFINI.SALON_ID"):
+        if message.author.bot or not module_actif("ROUTE_INFINI") or getattr(message.channel, "id", 0) != cfg_id("ROUTE_INFINI.SALON_ID"):
             return
         async with self.verrous[message.channel.id]:
             await self._traiter(message)

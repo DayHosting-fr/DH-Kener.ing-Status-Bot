@@ -6,7 +6,7 @@ import disnake
 from disnake.ext import commands
 
 from utils.carte_accueil import rendre_carte_accueil
-from utils.config import cfg, cfg_id
+from utils.config import cfg, cfg_id, module_actif
 from utils.journal import journaliser
 
 
@@ -35,7 +35,7 @@ class AccueilCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_join(self, membre):
-        if membre.bot:
+        if membre.bot or not module_actif("ACCUEIL"):
             return
         roles = [membre.guild.get_role(role_id) for role_id in _liste_ids("ACCUEIL.ROLES", (833439365773525062,))]
         roles = [role for role in roles if role is not None]
@@ -65,7 +65,7 @@ class AccueilCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_remove(self, membre):
-        if membre.bot:
+        if membre.bot or not module_actif("ACCUEIL"):
             return
         if cfg("ACCUEIL.MESSAGE_DEPART", False):
             salon = self.bot.get_channel(cfg_id("ACCUEIL.SALON_ID"))

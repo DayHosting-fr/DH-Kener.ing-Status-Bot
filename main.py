@@ -84,6 +84,9 @@ async def on_ready():
     print("=======================================================")
     if not monitor_cogs.is_running():
         monitor_cogs.start()
+    from utils.reglages import activite_discord
+    type_activite, texte = activite_discord()
+    await bot.change_presence(activity=disnake.Activity(name=texte, type=type_activite))
 
 def generate_self_signed_cert(cert_path="cert.pem", key_path="key.pem"):
     key = rsa.generate_private_key(
@@ -140,6 +143,9 @@ async def run_bot():
 
 async def main():
     await Database.init_db()
+    # Réglages modifiés depuis le panel : posés par-dessus config.json avant le chargement des cogs.
+    from utils import reglages
+    await reglages.charger_surcharges()
     await load_cogs()
 
     from dashboard.main import app as dashboard_app

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 import disnake
 
-from utils.config import cfg_id
+from utils.config import cfg_id, module_actif
 
 COULEURS = {
     "moderation": 0xC6460F,   # orange DayHosting
@@ -28,6 +28,8 @@ def salon_logs(bot, categorie: str):
 
 
 async def journaliser(bot, categorie: str, titre: str, description: str = "", champs=None, auteur=None):
+    if not module_actif("LOGS"):
+        return None
     salon = salon_logs(bot, categorie)
     if salon is None:
         return None

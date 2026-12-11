@@ -28,6 +28,25 @@ SANCTIONS_TEMPORAIRES = """CREATE TABLE IF NOT EXISTS bans_temporaires (
     expires_at DATETIME NOT NULL
 )"""
 Database.register_tables(SANCTIONS_TEMPORAIRES)
+SIGNALEMENTS = """CREATE TABLE IF NOT EXISTS signalements (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    guild_id VARCHAR(64) NOT NULL,
+    membre_id VARCHAR(64) NOT NULL,
+    signale_par VARCHAR(64) NOT NULL,
+    salon_id VARCHAR(64),
+    message_id VARCHAR(64),
+    contenu TEXT,
+    lien VARCHAR(255),
+    motif VARCHAR(255),
+    rapport_salon_id VARCHAR(64),
+    rapport_message_id VARCHAR(64),
+    etat VARCHAR(16) DEFAULT 'ouvert',
+    traite_par VARCHAR(64),
+    traitement TEXT,
+    cree_le DATETIME DEFAULT CURRENT_TIMESTAMP,
+    traite_le DATETIME
+)"""
+Database.register_tables(SIGNALEMENTS)
 
 
 def sanctions_predefinies():
@@ -100,6 +119,33 @@ async def enregistrer_sanction(guild_id, membre_id, moderateur_id, type_sanction
         "INSERT INTO sanctions (user_id, guild_id, moderator_id, type, reason) VALUES (%s, %s, %s, %s, %s)",
         (str(membre_id), str(guild_id), str(moderateur_id), type_sanction, raison_complete),
     )
+
+
+async def enregistrer_signalement(guild_id, message, signale_par, rapport=None, motif="") -> int:
+    """Appelé par le clic droit « Signaler » sur Discord."""
+    return await Database.insert(
+        "INSERT INTO signalements (guild_id, membre_id, signale_par, salon_id, message_id, contenu, lien, motif, rapport_salon_id, rapport_message_id) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (str(guild_id), str(message.author.id), str(signale_par), str(message.channel.id), str(message.id), (message.content or "")[:4000],
+         message.jump_url, motif[:255], str(rapport.channel.id) if rapport else None, str(rapport.id) if rapport else None),
+    )
+
+
+async def classer_par_rapport(rapport_message_id, traite_par, traitement):
+    """Un signalement traité depuis les boutons Discord est aussi classé dans le panel."""
+    await Database.execute("UPDATE signalements SET etat = 'classe', traite_par = %s, traitement = %s, traite_le = %s WHERE rapport_message_id = %s AND etat = 'ouvert'",
+                           (str(traite_par), traitement[:500], datetime.now(timezone.utc).replace(tzinfo=None), str(rapport_message_id)))
+
+
+async def retirer_boutons_rapport(bot, ligne):
+    """Le message du salon des signalements perd ses boutons : le signalement est traité ailleurs."""
+    try:
+        salon = bot.get_channel(int(ligne.get("rapport_salon_id") or 0))
+        if salon:
+            message = await salon.fetch_message(int(ligne.get("rapport_message_id") or 0))
+            await message.edit(view=None)
+    except (disnake.HTTPException, TypeError, ValueError):
+        pass
 
 
 class MotifModal(disnake.ui.Modal):
@@ -211,6 +257,7 @@ class SignalementView(disnake.ui.View):
             await message.delete(reason=f"Signalement traité par {inter.author}")
         await inter.response.send_message("Message supprimé et signalement classé.", ephemeral=True)
         await inter.message.edit(view=None)
+        await classer_par_rapport(inter.message.id, inter.author.id, "Message supprimé")
         await journaliser(self.cog.bot, "moderation", "Signalement traité", f"Message supprimé par {inter.author}.", auteur=inter.author)
 
     @disnake.ui.button(label="Avertir l'auteur", style=disnake.ButtonStyle.primary, custom_id="signalement:avertir")
@@ -232,6 +279,7 @@ class SignalementView(disnake.ui.View):
             return await inter.response.send_message("Permission manage_messages requise.", ephemeral=True)
         await inter.response.send_message("Signalement classé.", ephemeral=True)
         await inter.message.edit(view=None)
+        await classer_par_rapport(inter.message.id, inter.author.id, "Classé sans suite")
         await journaliser(self.cog.bot, "moderation", "Signalement classé", f"Classé par {inter.author}.", auteur=inter.author)
 
 
@@ -257,7 +305,7 @@ class Moderation(commands.Cog):
         self.bot = bot
 
     async def cog_load(self):
-        await Database.ensure_tables(SANCTIONS_TEMPORAIRES)
+        await Database.ensure_tables(SANCTIONS_TEMPORAIRES, SIGNALEMENTS)
         self.verifier_tempbans.start()
         self.bot.add_view(SignalementView(self))
 
@@ -531,16 +579,18 @@ class Moderation(commands.Cog):
 
     @commands.message_command(name="Signaler")
     async def contexte_signaler(self, inter, message):
+        if not inter.guild:
+            return await inter.response.send_message("Le signalement se fait depuis le serveur.", ephemeral=True)
         salon_id = int(cfg("MODERATION.SALON_SIGNALEMENTS", 0) or 0)
         salon = self.bot.get_channel(salon_id) if salon_id else None
-        if not salon:
-            return await inter.response.send_message("Le salon de signalement n'est pas configuré.", ephemeral=True)
         embed = disnake.Embed(title="Message signalé", description=(message.content or "[sans texte]")[:4000], color=0xC6460F)
         embed.add_field(name="Auteur", value=f"{message.author.mention} (`{message.author.id}`)")
         embed.add_field(name="Salon", value=message.channel.mention)
         embed.add_field(name="Message", value=f"`{message.id}`")
         embed.add_field(name="Lien", value=message.jump_url, inline=False)
-        await salon.send(embed=embed, view=SignalementView(self))
+        # Le signalement va dans la file « À traiter » du panel, et dans le salon de l'équipe s'il est réglé.
+        rapport = await salon.send(embed=embed, view=SignalementView(self)) if salon else None
+        await enregistrer_signalement(inter.guild.id, message, inter.author.id, rapport)
         await inter.response.send_message("Message transmis au staff.", ephemeral=True)
         await journaliser(self.bot, "moderation", "Message signalé", f"Auteur : {message.author} · Salon : {message.channel.mention}", auteur=inter.author)
 

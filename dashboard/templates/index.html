@@ -67,9 +67,9 @@
             <button onclick="switchTab('kener')" id="nav-kener" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
                 <i class="fa-solid fa-server w-5 text-center"></i><span>Statut Infrastructure</span>
             </button>
-            <button onclick="switchTab('moderation')" id="nav-moderation" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
-                <i class="fa-solid fa-shield-halved w-5 text-center"></i><span>Modération & Casier</span>
-            </button>
+            <a href="/moderation" id="nav-moderation" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
+                <i class="fa-solid fa-shield-halved w-5 text-center"></i><span>Modération</span>
+            </a>
             <button onclick="switchTab('staff')" id="nav-staff" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
                 <i class="fa-solid fa-users-gear w-5 text-center"></i><span>RH Staff & Congés</span>
             </button>
@@ -81,6 +81,9 @@
             </button>
             <a href="/publications" id="nav-embeds" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
                 <i class="fa-solid fa-bullhorn w-5 text-center"></i><span>Publications</span>
+            </a>
+            <a href="/reglages" id="nav-reglages" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
+                <i class="fa-solid fa-sliders w-5 text-center"></i><span>Réglages du bot</span>
             </a>
             <button onclick="switchTab('logs')" id="nav-logs" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
                 <i class="fa-solid fa-list-check w-5 text-center"></i><span>Logs Système</span>

@@ -10,7 +10,7 @@ from disnake.ext import commands, tasks
 
 from dashboard.publications import initialiser
 from dashboard.publications import creer
-from utils.config import cfg_id
+from utils.config import cfg_id, module_actif
 from utils.database import Database
 from utils.message_publication import construire
 
@@ -48,6 +48,8 @@ class Publications(commands.Cog):
 
     @tasks.loop(minutes=1)
     async def verifier_publications(self):
+        if not module_actif("PUBLICATIONS"):
+            return
         try:
             await traiter_publications(self.bot)
         except Exception:

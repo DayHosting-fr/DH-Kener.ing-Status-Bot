@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 import disnake
 from disnake.ext import commands, tasks
 
-from utils.config import cfg, cfg_id
+from utils.config import cfg, cfg_id, module_actif
 from utils.database import Database
 from utils.kener import KenerClient
 
@@ -368,6 +368,8 @@ class EtatServices(commands.Cog):
     @tasks.loop(minutes=1)
     async def rafraichissement(self):
         # Une exception non attrapée arrêterait la boucle pour de bon.
+        if not module_actif("ETAT"):
+            return
         try:
             await self.rafraichir_etat()
         except Exception:
@@ -379,6 +381,8 @@ class EtatServices(commands.Cog):
 
     @tasks.loop(minutes=1)
     async def rappels(self):
+        if not module_actif("ETAT"):
+            return
         try:
             await self.envoyer_rappels()
         except Exception:

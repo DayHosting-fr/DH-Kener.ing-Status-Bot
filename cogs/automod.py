@@ -7,7 +7,7 @@ import unicodedata
 
 from disnake.ext import commands
 
-from utils.config import cfg
+from utils.config import cfg, module_actif
 from utils.database import Database
 from utils.journal import journaliser
 
@@ -107,7 +107,7 @@ class AutomodCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message):
-        if self.exempte(message):
+        if not module_actif("AUTOMOD") or self.exempte(message):
             return
         raison = self.raison(message)
         if raison:

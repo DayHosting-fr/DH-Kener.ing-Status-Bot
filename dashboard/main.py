@@ -1036,3 +1036,231 @@ async def agent_image(image: UploadFile, request: Request):
 
 # Les anciens endpoints ne sont plus accessibles ni listes dans OpenAPI.
 app.router.routes[:] = [route for route in app.router.routes if route.path != "/api/embeds/send" and not route.path.startswith("/api/announcements")]
+
+
+# ---------------------------------------------------------------- Modération et réglages du bot (pages /moderation, /reglages)
+from dashboard import moderation as mod_panel
+from utils import reglages as reglages_bot
+
+_tables_mod = {"pretes": False}
+
+
+async def _tables_moderation():
+    if not _tables_mod["pretes"]:
+        from cogs.moderation import SANCTIONS_TEMPORAIRES, SIGNALEMENTS
+        await Database.ensure_tables(SANCTIONS_TEMPORAIRES, SIGNALEMENTS)
+        _tables_mod["pretes"] = True
+
+
+def _page_staff(fichier: str):
+    async def page(request: Request):
+        user = request.session.get("user")
+        if not user or not isinstance(user, dict) or "id" not in user:
+            return RedirectResponse("/login")
+        if not await verifier_staff(request):
+            return HTMLResponse(page_refus(user), status_code=403)
+        with open(fichier, encoding="utf-8") as f:
+            return HTMLResponse(f.read())
+    return page
+
+
+app.add_api_route("/moderation", _page_staff("dashboard/static/moderation/index.html"), methods=["GET"], include_in_schema=False)
+app.add_api_route("/reglages", _page_staff("dashboard/static/reglages/index.html"), methods=["GET"], include_in_schema=False)
+
+
+async def _mod(coroutine):
+    await _tables_moderation()
+    try:
+        return await coroutine
+    except mod_panel.ErreurMod as erreur:
+        return JSONResponse({"detail": erreur.message}, status_code=erreur.statut)
+
+
+class ActionModeration(BaseModel):
+    membre_id: str
+    action: str
+    raison: str
+    duree: Optional[str] = None
+    jours_messages: int = 0
+    mp: Optional[bool] = None
+    signalement_id: Optional[int] = None
+
+
+class TexteModeration(BaseModel):
+    raison: str = ""
+
+
+class NoteModeration(BaseModel):
+    membre_id: str
+    texte: str
+
+
+async def _avec(coroutine, cle):
+    return {cle: await coroutine}
+
+
+@app.get("/api/mod/resume")
+async def mod_resume(_=Depends(exiger_staff)):
+    return await _mod(mod_panel.resume(bot))
+
+
+@app.get("/api/mod/membres")
+async def mod_membres(q: str = "", _=Depends(exiger_staff)):
+    return await _mod(_avec(mod_panel.chercher(bot, q[:100]), "membres"))
+
+
+@app.get("/api/mod/membres/{membre_id}")
+async def mod_fiche(membre_id: str, request: Request, _=Depends(exiger_staff)):
+    return await _mod(mod_panel.fiche(bot, membre_id, auteur_panel(request)))
+
+
+@app.post("/api/mod/actions")
+async def mod_action(donnees: ActionModeration, request: Request, _=Depends(exiger_staff)):
+    return await _mod(mod_panel.agir(bot, auteur_panel(request), donnees.membre_id, donnees.action, donnees.raison, donnees.duree,
+                                     donnees.jours_messages, donnees.mp, donnees.signalement_id))
+
+
+@app.post("/api/mod/sanctions/{sanction_id}/annuler")
+async def mod_annuler(sanction_id: int, request: Request, donnees: Optional[TexteModeration] = None, _=Depends(exiger_staff)):
+    return await _mod(mod_panel.annuler(bot, auteur_panel(request), sanction_id, donnees.raison if donnees else ""))
+
+
+@app.post("/api/mod/notes")
+async def mod_note(donnees: NoteModeration, request: Request, _=Depends(exiger_staff)):
+    return await _mod(mod_panel.ajouter_note(bot, auteur_panel(request), donnees.membre_id, donnees.texte))
+
+
+@app.delete("/api/mod/notes/{note_id}")
+async def mod_supprimer_note(note_id: int, request: Request, _=Depends(exiger_staff)):
+    return await _mod(mod_panel.supprimer_note(bot, auteur_panel(request), note_id))
+
+
+@app.get("/api/mod/signalements")
+async def mod_signalements(_=Depends(exiger_staff)):
+    return await _mod(_avec(mod_panel.signalements_ouverts(bot), "signalements"))
+
+
+@app.post("/api/mod/signalements/{signalement_id}/classer")
+async def mod_classer(signalement_id: int, request: Request, donnees: Optional[TexteModeration] = None, _=Depends(exiger_staff)):
+    return await _mod(mod_panel.classer(bot, auteur_panel(request), signalement_id, donnees.raison if donnees else ""))
+
+
+@app.get("/api/mod/muets")
+async def mod_muets(_=Depends(exiger_staff)):
+    return await _mod(_avec(mod_panel.liste_muets(bot), "muets"))
+
+
+@app.get("/api/mod/bans")
+async def mod_bans(_=Depends(exiger_staff)):
+    return await _mod(_avec(mod_panel.liste_bans(bot), "bans"))
+
+
+@app.get("/api/mod/journal")
+async def mod_journal(limite: int = 100, _=Depends(exiger_staff)):
+    return await _mod(_avec(mod_panel.journal(bot, limite), "journal"))
+
+
+@app.get("/api/mod/motifs")
+async def mod_motifs(_=Depends(exiger_staff)):
+    return {"motifs": mod_panel.motifs()}
+
+
+def _guilde_bot():
+    if bot is None or not bot.is_ready():
+        return None
+    return bot.get_guild(int(config.get("GUILD_ID", 0) or 0))
+
+
+def _salons_et_roles(guild):
+    if guild is None:
+        return [], []
+    import disnake
+    salons = []
+    for categorie, liste in guild.by_category():
+        for salon in liste:
+            if isinstance(salon, disnake.CategoryChannel):
+                continue
+            if isinstance(salon, (disnake.VoiceChannel, disnake.StageChannel)):
+                type_ = "vocal"
+            elif isinstance(salon, disnake.ForumChannel):
+                type_ = "forum"
+            elif getattr(salon, "is_news", lambda: False)():
+                type_ = "annonces"
+            else:
+                type_ = "texte"
+            salons.append({"id": str(salon.id), "nom": salon.name, "categorie": categorie.name if categorie else "", "type": type_})
+    roles = [{"id": str(r.id), "nom": r.name, "couleur": str(r.color) if r.color.value else "#99aab5"}
+             for r in reversed(guild.roles) if not r.is_default() and not r.managed]
+    return salons, roles
+
+
+async def _infos_module(cle, guild):
+    if cle == "route":
+        salon_id = cfg("ROUTE_INFINI.SALON_ID", 0)
+        ligne = await Database.fetch_one("SELECT dernier_nombre, record FROM route_infini WHERE salon_id = %s", (str(salon_id),)) if salon_id else None
+        if ligne:
+            return [{"libelle": "Nombre actuel", "valeur": str(ligne["dernier_nombre"])}, {"libelle": "Record", "valeur": str(ligne["record"])}]
+        return [{"libelle": "Nombre actuel", "valeur": "Aucune partie en cours"}]
+    if cle == "etat":
+        return [{"libelle": "Source", "valeur": str(cfg("ETAT.KENER_API_URL", cfg("KENER_API_URL", "")) or "Non réglée")},
+                {"libelle": "Clé de Kener", "valeur": "Dans config.json, jamais affichée ici"}]
+    if cle == "bot":
+        return [{"libelle": "Connecté", "valeur": "Oui" if guild is not None else "Non"}]
+    return []
+
+
+async def _module_json(module, guild):
+    try:
+        infos = await _infos_module(module["cle"], guild)
+    except Exception:
+        infos = []
+    return reglages_bot.decrire(module, infos)
+
+
+@app.get("/api/reglages")
+async def lire_reglages(_=Depends(exiger_staff)):
+    guild = _guilde_bot()
+    salons, roles = _salons_et_roles(guild)
+    return {"bot_connecte": guild is not None, "salons": salons, "roles": roles,
+            "modules": [await _module_json(m, guild) for m in reglages_bot.MODULES]}
+
+
+class ReglagesModule(BaseModel):
+    actif: Optional[bool] = True
+    valeurs: dict
+
+
+async def _apres_reglage(cle):
+    if cle == "bot" and _guilde_bot() is not None:
+        import disnake
+        type_activite, texte = reglages_bot.activite_discord()
+        try:
+            await bot.change_presence(activity=disnake.Activity(name=texte, type=type_activite))
+        except Exception as erreur:
+            print(f"[Reglages] statut du bot non appliqué : {erreur}")
+
+
+@app.put("/api/reglages/{cle}")
+async def ecrire_reglages(cle: str, donnees: ReglagesModule, request: Request, _=Depends(exiger_staff)):
+    guild = _guilde_bot()
+    salon_existe = (lambda i: guild.get_channel(i) is not None) if guild else None
+    role_existe = (lambda i: guild.get_role(i) is not None) if guild else None
+    try:
+        module = await reglages_bot.enregistrer(cle, donnees.actif, donnees.valeurs, auteur_panel(request), salon_existe, role_existe)
+    except reglages_bot.ErreurReglage as erreur:
+        return JSONResponse({"detail": str(erreur), "champ": erreur.champ}, status_code=404 if str(erreur) == "Module inconnu." else 400)
+    await _apres_reglage(cle)
+    from utils.journal import journaliser
+    if _guilde_bot() is not None:
+        await journaliser(bot, "moderation", "Réglages du bot modifiés", f"Module : {module['nom']}\nPar : <@{auteur_panel(request)}> depuis le panel")
+    return {"ok": True, "module": await _module_json(module, guild)}
+
+
+@app.post("/api/reglages/{cle}/reinitialiser")
+async def reinitialiser_reglages(cle: str, request: Request, _=Depends(exiger_staff)):
+    try:
+        module = await reglages_bot.reinitialiser(cle, auteur_panel(request))
+    except reglages_bot.ErreurReglage as erreur:
+        return JSONResponse({"detail": str(erreur)}, status_code=404)
+    await _apres_reglage(cle)
+    return {"ok": True, "module": await _module_json(module, _guilde_bot())}
