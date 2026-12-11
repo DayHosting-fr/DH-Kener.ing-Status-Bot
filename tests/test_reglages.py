@@ -104,3 +104,38 @@ async def test_module_coupe_ne_fait_plus_rien():
     cog.exempte = lambda message: appele.append(message) or True
     await AutoModeration.on_message(cog, SimpleNamespace(content="free nitro"))
     assert appele == []
+
+
+def test_seul_gerer_le_serveur_modifie_et_aucun_role_dangereux():
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    import dashboard.main as panel
+
+    class Role:
+        def __init__(self, i, nom, position, **droits):
+            self.id, self.name, self.position, self.managed = i, nom, position, False
+            self.permissions = SimpleNamespace(**droits)
+
+        def is_default(self):
+            return self.position == 0
+
+        def __ge__(self, autre):
+            return self.position >= autre.position
+
+    roles = {1: Role(1, "Visiteur", 2), 2: Role(2, "Modo", 5, ban_members=True), 3: Role(3, "Chef", 9), 4: Role(4, "Équipe", 6)}
+    editeur = SimpleNamespace(id=10, top_role=roles[4], guild_permissions=SimpleNamespace(manage_guild=True, administrator=False))
+    modo = SimpleNamespace(id=11, top_role=roles[2], guild_permissions=SimpleNamespace(manage_guild=False, administrator=False))
+    guild = SimpleNamespace(owner_id=1, get_role=roles.get, get_member={10: editeur, 11: modo}.get)
+    verifier = panel._role_autorise(guild, editeur)
+    assert verifier(1) is True
+    assert "modération" in verifier(2)
+    assert "au-dessus" in verifier(3)
+    assert verifier(99) is False
+    requete = lambda uid: SimpleNamespace(session={"user": {"id": str(uid)}})
+    assert panel._editeur_reglages(requete(10), guild) is editeur
+    for uid, statut in ((11, 403), (12, 403)):
+        try:
+            panel._editeur_reglages(requete(uid), guild)
+            raise AssertionError("aurait dû refuser")
+        except HTTPException as erreur:
+            assert erreur.status_code == statut

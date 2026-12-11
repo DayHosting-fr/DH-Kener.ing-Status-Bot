@@ -176,7 +176,10 @@ def _verifier_id(valeur, c, existe, quoi):
         raise ErreurReglage(f"{c['libelle']} : identifiant invalide.", c["cle"])
     if nombre <= 0:
         raise ErreurReglage(f"{c['libelle']} : identifiant invalide.", c["cle"])
-    if existe is not None and not existe(nombre):
+    verdict = existe(nombre) if existe is not None else True
+    if isinstance(verdict, str):
+        raise ErreurReglage(f"{c['libelle']} : {verdict}", c["cle"])
+    if not verdict:
         raise ErreurReglage(f"{c['libelle']} : {quoi} introuvable sur le serveur.", c["cle"])
     return nombre
 

@@ -1240,11 +1240,44 @@ async def _apres_reglage(cle):
             print(f"[Reglages] statut du bot non appliqué : {erreur}")
 
 
+PERMISSIONS_DANGEREUSES = ("administrator", "manage_guild", "manage_roles", "manage_channels", "ban_members", "kick_members",
+                           "moderate_members", "manage_messages", "manage_webhooks", "mention_everyone")
+
+
+def _editeur_reglages(request: Request, guild):
+    """Seul un membre qui peut « gérer le serveur » sur Discord change les réglages du bot."""
+    if guild is None:
+        raise HTTPException(503, "Le bot est hors ligne : impossible de vérifier tes droits, réessaie quand il est connecté.")
+    membre = guild.get_member(int(auteur_panel(request)))
+    if membre is None or not (membre.guild_permissions.manage_guild or membre.guild_permissions.administrator):
+        raise HTTPException(403, "Il te faut la permission Discord « gérer le serveur » pour modifier les réglages du bot.")
+    return membre
+
+
+def _role_autorise(guild, editeur):
+    def verifier(role_id):
+        role = guild.get_role(role_id)
+        if role is None:
+            return False
+        if role.managed or role.is_default():
+            return "ce rôle ne peut pas être choisi."
+        if any(getattr(role.permissions, p, False) for p in PERMISSIONS_DANGEREUSES):
+            return f"« {role.name} » donne des droits de modération ou d'administration, il ne peut pas être réglé ici."
+        if role >= editeur.top_role and editeur.id != guild.owner_id:
+            return f"« {role.name} » est au niveau de ton rôle ou au-dessus."
+        return True
+    return verifier
+
+
 @app.put("/api/reglages/{cle}")
 async def ecrire_reglages(cle: str, donnees: ReglagesModule, request: Request, _=Depends(exiger_staff)):
     guild = _guilde_bot()
-    salon_existe = (lambda i: guild.get_channel(i) is not None) if guild else None
-    role_existe = (lambda i: guild.get_role(i) is not None) if guild else None
+    try:
+        editeur = _editeur_reglages(request, guild)
+    except HTTPException as erreur:
+        return JSONResponse({"detail": erreur.detail, "champ": None}, status_code=erreur.status_code)
+    salon_existe = lambda i: guild.get_channel(i) is not None
+    role_existe = _role_autorise(guild, editeur)
     try:
         module = await reglages_bot.enregistrer(cle, donnees.actif, donnees.valeurs, auteur_panel(request), salon_existe, role_existe)
     except reglages_bot.ErreurReglage as erreur:
@@ -1258,6 +1291,10 @@ async def ecrire_reglages(cle: str, donnees: ReglagesModule, request: Request, _
 
 @app.post("/api/reglages/{cle}/reinitialiser")
 async def reinitialiser_reglages(cle: str, request: Request, _=Depends(exiger_staff)):
+    try:
+        _editeur_reglages(request, _guilde_bot())
+    except HTTPException as erreur:
+        return JSONResponse({"detail": erreur.detail}, status_code=erreur.status_code)
     try:
         module = await reglages_bot.reinitialiser(cle, auteur_panel(request))
     except reglages_bot.ErreurReglage as erreur:
