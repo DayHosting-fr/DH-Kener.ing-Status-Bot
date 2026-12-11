@@ -1214,7 +1214,10 @@ async def _module_json(module, guild):
         infos = await _infos_module(module["cle"], guild)
     except Exception:
         infos = []
-    return reglages_bot.decrire(module, infos)
+    decrit = reglages_bot.decrire(module, infos)
+    if decrit["modifie_par"]:
+        decrit["modifie_par"] = nom_membre(decrit["modifie_par"])
+    return decrit
 
 
 @app.get("/api/reglages")

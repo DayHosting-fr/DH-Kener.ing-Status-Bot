@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Modération | DayHosting</title>
+<link rel="icon" href="/static/publications/logo.png">
+<link rel="stylesheet" href="/static/moderation/app.css?v=1">
+</head><body>
+<header class="panel">
+ <div class="l1"><h1>Équipe DayHosting</h1><span class="compteur" id="compteur" hidden></span>
+  <div class="droite"><a class="btn discret" href="/publications" data-i="megaphone">Publications</a><a class="btn discret" href="/" data-i="layout-dashboard">Panel</a></div></div>
+ <div class="onglets"><nav class="tabs" aria-label="Pages du panel"><a href="/moderation" aria-current="page">Modération <span class="pt" id="pt" hidden></span></a><a href="/reglages">Réglages du bot</a></nav></div>
+</header>
+<div class="bandeau" id="bandeau" role="alert" hidden><span>Session expirée, reconnecte-toi.</span><a class="btn petit" href="/login">Se reconnecter</a></div>
+<div class="vues"><section class="vue" id="vue" data-ecran="liste">
+ <nav class="lat" id="lat" aria-label="Modération"></nav>
+ <main class="pri" id="pri"></main>
+</section></div>
+
+<dialog class="fen pal" id="pal" aria-label="Chercher un membre">
+ <div class="pal-in"><span data-i="search" data-t="20"></span><input id="pal-q" type="text" autocomplete="off" placeholder="Chercher un membre, un identifiant…" aria-label="Chercher un membre"><span class="kbd">Échap</span></div>
+ <div id="pal-res" role="listbox"></div>
+ <div class="pal-pied">Flèches pour choisir, Entrée pour ouvrir la fiche.</div>
+</dialog>
+
+<dialog class="fen" id="dlg" aria-labelledby="dlg-t">
+ <form id="dlg-f" method="dialog">
+  <div class="ent"><h3 id="dlg-t"></h3><p class="sm" id="dlg-p"></p></div>
+  <div class="ctn" id="dlg-c"><label class="champ"><span id="dlg-l">Raison</span><textarea class="saisie" id="dlg-raison" rows="3"></textarea></label></div>
+  <div class="pied"><button type="button" class="btn discret" id="dlg-non"></button><button type="submit" class="btn prim" id="dlg-ok"></button></div>
+ </form>
+</dialog>
+<script src="/static/moderation/app.js?v=1"></script>
+</body></html>
