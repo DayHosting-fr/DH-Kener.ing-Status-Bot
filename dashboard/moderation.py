@@ -485,6 +485,16 @@ async def annuler(bot, session_user_id, sanction_id, raison) -> dict:
     if type_ in NON_ANNULABLES:
         raise ErreurMod(409, "Cette ligne du casier ne peut pas être annulée.")
     cible_id = int(ligne["user_id"])
+    # Annuler demande les mêmes droits que sanctionner : permission Discord du type, pas sur soi, pas au-dessus de soi.
+    action = {"AVERTIR": "avertir", "AUTO_WARN": "avertir", "MUET": "muet", "TIMEOUT": "muet", "EXPULSER": "expulser", "KICK": "expulser",
+              "BANNIR": "bannir", "BAN": "bannir"}.get(type_, "bannir")
+    if not permission(mod, action)["ok"]:
+        raise ErreurMod(403, permission(mod, action)["raison"])
+    if cible_id == mod.id:
+        raise ErreurMod(403, "Tu ne peux pas annuler une sanction qui te concerne.")
+    cible = guild.get_member(cible_id)
+    if cible is not None and mod.id != guild.owner_id and cible.top_role >= mod.top_role:
+        raise ErreurMod(403, "Ton rôle doit être au-dessus de celui du membre pour annuler sa sanction.")
     effet = ""
     try:
         if type_ in ("BANNIR", "BAN"):

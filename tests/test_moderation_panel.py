@@ -229,3 +229,20 @@ async def test_bot_hors_ligne_dit_pourquoi(monde):
     with pytest.raises(mod.ErreurMod) as erreur:
         await mod.chercher(monde.bot, "")
     assert erreur.value.statut == 503 and "hors ligne" in erreur.value.message
+
+
+async def test_annuler_demande_les_memes_droits_que_sanctionner(monde):
+    r = await mod.agir(monde.bot, 10, "20", "bannir", "Pub", mp=False)
+    with pytest.raises(mod.ErreurMod) as sans_droit:
+        await mod.annuler(monde.bot, 11, r["sanction_id"], "")
+    assert sans_droit.value.statut == 403 and "bannir des membres" in sans_droit.value.message
+    from cogs.moderation import enregistrer_sanction
+    sur_soi = await enregistrer_sanction(GUILD_ID, 11, 10, "AVERTIR", "x")
+    with pytest.raises(mod.ErreurMod) as soi:
+        await mod.annuler(monde.bot, 11, sur_soi, "")
+    assert soi.value.statut == 403
+    sur_hugo = await enregistrer_sanction(GUILD_ID, 21, 10, "AVERTIR", "x")
+    with pytest.raises(mod.ErreurMod) as dessus:
+        await mod.annuler(monde.bot, 11, sur_hugo, "")
+    assert dessus.value.statut == 403 and "au-dessus" in dessus.value.message
+    assert (await casier(20))[-1]["active"] == 1

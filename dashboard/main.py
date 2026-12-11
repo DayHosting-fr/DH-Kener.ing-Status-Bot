@@ -899,6 +899,14 @@ async def creer_idee(donnees: PublicationIdee, request: Request, _=Depends(exige
 
 @app.put("/api/publications/{identifiant}")
 async def modifier_publication(identifiant: int, donnees: PublicationModification, request: Request, _=Depends(exiger_staff)):
+    from utils.config import cfg_id
+    # Le salon et le rôle mentionné ne peuvent être que ceux des réglages : jamais un autre salon ni un rôle d'équipe.
+    salons = {str(cfg_id("PUBLICATIONS.SALON_ANNONCES_ID")), str(cfg_id("PUBLICATIONS.SALON_NEWSLETTER_ID"))} - {"0"}
+    if donnees.salon_id not in (None, "") and str(donnees.salon_id) not in salons:
+        raise HTTPException(400, "Salon non autorisé : seulement celui des annonces ou de la newsletter (Réglages du bot).")
+    role = str(cfg_id("PUBLICATIONS.ROLE_PING_ID"))
+    if donnees.role_ping_id not in (None, "") and str(donnees.role_ping_id) != role:
+        raise HTTPException(400, "Rôle non autorisé : seulement le rôle mentionné réglé dans Réglages du bot.")
     return await publications.modifier(identifiant, donnees.model_dump(exclude_none=True), auteur_panel(request))
 
 
@@ -1035,7 +1043,9 @@ async def agent_image(image: UploadFile, request: Request):
 
 
 # Les anciens endpoints ne sont plus accessibles ni listes dans OpenAPI.
-app.router.routes[:] = [route for route in app.router.routes if route.path != "/api/embeds/send" and not route.path.startswith("/api/announcements")]
+# Les anciennes routes de sanctions agissaient sur Discord sans contrôle de permission ni de hiérarchie : /api/mod/* les remplace.
+app.router.routes[:] = [route for route in app.router.routes if route.path != "/api/embeds/send" and not route.path.startswith("/api/announcements")
+                        and not route.path.startswith("/api/moderation/")]
 
 
 # ---------------------------------------------------------------- Modération et réglages du bot (pages /moderation, /reglages)
