@@ -1,0 +1,126 @@
+{
+  "_COMMENTAIRE_KENER": "Info sur votre serveur Kener",
+  "KENER_API_URL": "https://status.dayhosting.fr",
+  "KENER_API_KEY": "A_REMPLIR",
+
+  "_COMMENTAIRE_BOT": "Info sur le bot Discord",
+  "DISCORD_BOT_TOKEN": "A_REMPLIR",
+  "COMMAND_PREFIX": "!!",
+  "CHANNEL_ID": 833488479450169344,
+  "GUILD_ID": 833439085950664714,
+  "ACTIVITY_NAME": "Surveille DayHosting",
+
+  "_COMMENTAIRE_ICONS": "Icones des statuts",
+  "STATUS_ICONS": {
+    "UP": "<a:dh_online_bot:1369989959150206986>",
+    "ACTIVE": "<a:dh_online_bot:1369989959150206986>",
+    "DOWN": "<a:dh_offline_bot:1369990018633830401>",
+    "DEGRADED": "<a:dh_warning_bot:1369990072690020472>",
+    "MAINTENANCE": "<a:dh_maintenance_bot:1369989917756624987>",
+    "UNKNOWN": "<a:dh_warning_bot:1369990072690020472>"
+  },
+
+  "_COMMENTAIRE_IMAGES": "Images du bot Discord",
+  "AUTHOR_ICON": "https://status.dayhosting.fr/uploads/1aac2edd-4137-4d4d-80de-595b4a63c5ad-DH_sans_fond-removebg-preview.png?size=128",
+
+  "_COMMENTAIRE_FILTERS": "Filtres pour les moniteurs",
+  "EXCLUDED_CATEGORIES": ["Home"],
+  "defcon_channel_name": "『🛠️』status",
+  "notify_roles": {
+    "1": 841787186558926898,
+    "2": 836686960381657148,
+    "3": 841790986014425118
+  },
+  "DATABASE": {
+    "HOST": "database.dayhosting.fr",
+    "PORT": 3308,
+    "USER": "A_REMPLIR",
+    "PASS": "A_REMPLIR",
+    "NAME": "s34_bot-discord"
+  },
+  "DASHBOARD": {
+    "PORT": 25601,
+    "ROLE_ID": 833439687111999528,
+    "URL": "https://node02.dayhosting.fr:25601",
+    "CLIENT_ID": "1206361539762987138",
+    "CLIENT_SECRET": "A_REMPLIR",
+    "SESSION_SECRET": "A_REMPLIR"
+  },
+  "ACCUEIL": {
+    "SALON_ID": 833480901094670366,
+    "ROLES": [833439365773525062],
+    "REGLEMENT_SALON_ID": 833482710042673152,
+    "MESSAGE_DEPART": false
+  },
+  "ROUTE_INFINI": {
+    "SALON_ID": 1448220049612472450,
+    "DEPART": 32,
+    "AUTORISER_DISCUSSION": true,
+    "REMISE_A_ZERO": false,
+    "ROLES_EXEMPTS": []
+  },
+  "AUTOMOD": {
+    "MOTS": [],
+    "SALONS_EXEMPTS": [],
+    "ROLES_EXEMPTS": [],
+    "MENTIONS_MAX": 5,
+    "SPAM_MESSAGES": 5,
+    "SPAM_SECONDES": 5
+  },
+  "LOGS": {
+    "SALON_ID": 1448222839110111232,
+    "SALONS_IGNORES": [],
+    "SALONS": {
+      "automod": 1448222839110111232,
+      "moderation": 1448222839110111232,
+      "membres": 1448222839110111232,
+      "messages": 1448222839110111232,
+      "roles": 1448222839110111232,
+      "salons": 1448222839110111232
+    }
+  },
+  "MODERATION": {
+    "MP": true,
+    "SALON_SIGNALEMENTS": 1448222839110111232,
+    "PREDEFINIES": [
+      { "libelle": "Insultes", "type": "avertir", "duree": null },
+      { "libelle": "Spam", "type": "muet", "duree": "1h" },
+      { "libelle": "Publicité", "type": "muet", "duree": "1j" },
+      { "libelle": "Contenu choquant", "type": "bannir", "duree": null }
+    ]
+  },
+  "REGLEMENT": {
+    "SALON_ID": 833482710042673152,
+    "SALON_PARTAGE": 833487952113696788,
+    "SALON_ENTRAIDE": 0
+  },
+  "PANEL": {
+    "CLIENT_ID": "1206361539762987138",
+    "CLIENT_SECRET": "A_REMPLIR",
+    "SESSION_SECRET": "A_REMPLIR",
+    "ROLES_STAFF": [833439687111999528],
+    "PROPRIETAIRES": [],
+    "JETON_AGENT": ""
+  },
+  "PUBLICATIONS": {
+    "SALON_ANNONCES_ID": 836215977452109834,
+    "SALON_NEWSLETTER_ID": 0,
+    "ROLE_PING_ID": 1370787507129815113
+  },
+  "ETAT": {
+    "SALON_ID": 833488479450169344,
+    "ROLE_ALERTES": 0,
+    "NOM_ROLE_ALERTES": "🚨 • Incident",
+    "KENER_API_URL": "https://status.dayhosting.fr",
+    "KENER_API_KEY": "A_REMPLIR",
+    "STATUS_ICONS": {
+      "UP": "<a:dh_online_bot:1369989959150206986>",
+      "ACTIVE": "<a:dh_online_bot:1369989959150206986>",
+      "DOWN": "<a:dh_offline_bot:1369990018633830401>",
+      "DEGRADED": "<a:dh_warning_bot:1369990072690020472>",
+      "MAINTENANCE": "<a:dh_maintenance_bot:1369989917756624987>",
+      "UNKNOWN": "<a:dh_warning_bot:1369990072690020472>"
+    },
+    "EXCLUDED_CATEGORIES": ["Home"]
+  }
+}

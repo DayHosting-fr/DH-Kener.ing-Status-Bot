@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Réglages du bot | DayHosting</title>
+<link rel="icon" href="/static/publications/logo.png">
+<link rel="stylesheet" href="/static/reglages/app.css?v=1">
+</head><body>
+<header class="panel">
+ <div class="l1"><h1>Équipe DayHosting</h1>
+  <div class="droite"><a class="btn discret" href="/publications" aria-label="Publications"><i data-i="megaphone"></i><span class="lib">Publications</span></a><a class="btn discret" href="/" aria-label="Panel"><i data-i="arrow-left"></i><span class="lib">Panel</span></a></div></div>
+ <div class="onglets"><nav class="tabs" aria-label="Pages du panel"><a href="/moderation">Modération</a><a href="/reglages" aria-current="page">Réglages du bot</a></nav></div>
+</header>
+<div id="bandeaux" aria-live="polite"></div>
+<div id="reg">
+ <div class="reg-corps">
+  <nav id="mods" aria-label="Modules du bot"></nav>
+  <section id="forme" aria-live="polite"><p class="chargement">Chargement des réglages...</p></section>
+  <aside id="apercu" aria-label="Aperçu"></aside>
+ </div>
+ <div class="barre-enr" id="barre-enr"></div>
+</div>
+<dialog class="fen" id="dlg" aria-labelledby="dlg-t">
+ <div class="ent"><h3 id="dlg-t"></h3><p class="aide" id="dlg-s" style="margin-top:4px"></p></div>
+ <div class="ctn"><div class="err" id="dlg-err" role="alert" hidden></div></div>
+ <div class="pied"><button type="button" class="btn" data-act="dlg-fermer">Garder les réglages</button><button type="button" class="btn danger" id="dlg-ok" data-act="dlg-ok"></button></div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/reglages/app.js?v=1"></script>
+</body></html>

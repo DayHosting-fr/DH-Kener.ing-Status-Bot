@@ -1,43 +1,67 @@
-import disnake, json
+import disnake
 from disnake.ext import commands
 
-class Help(commands.Cog):
+class HelpCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        with open('config.json', encoding="utf-8") as f:
-            self.configs = json.load(f)
 
-    @commands.command(name="help", description="Help command")
-    @commands.has_permissions(administrator=True)
-    async def send_bot_help(self, ctx, *, command=None):
-        """Shows help about a command."""
-        # If no command is specified, we're going to show a list of all available commands.
-        if command is None:
-            embed = disnake.Embed(title="Help", description="List of commands", color=disnake.Color.blue())
-            for cog in self.bot.cogs.values():
-                commands_desc = ''
-                for cmd in cog.get_commands():
-                    if cmd.hidden:
-                        continue
-                    commands_desc += f'{cmd.name} - {cmd.description}\n'
-                if commands_desc == '':
-                    continue
-                embed.add_field(name=cog.qualified_name, value=commands_desc, inline=False)
-            await ctx.send(embed=embed)
-        else:
-            # If a command is specified, we're going to show some specific information about it.
-            if (command := self.bot.get_command(command)) is not None:
-                embed = disnake.Embed(title=f"Help - {command.name}", description=command.description,
-                                      color=disnake.Color.blue())
-                embed.add_field(name="Usage", value=command.usage)
-                await ctx.send(embed=embed)
-            else:
-                await ctx.send("That command does not exist.")
+    def create_help_embed(self):
+        embed = disnake.Embed(
+            title="📖 DayHosting Bot - Catalogue des Commandes",
+            description="Bienvenue sur l'assistant officiel DayHosting ! Voici la liste complète des commandes Slash et utilitaires disponibles :",
+            color=0x1D4ED8
+        )
+        embed.set_thumbnail(url="https://dayhosting.fr/src/img/dh_icons/logo.png")
+
+        embed.add_field(
+            name="🛡️ Modération & Casier Judiciaire",
+            value="`/sanction <membre> <type> <raison>` - Appliquer une sanction (warn, timeout, kick, ban)\n`/casier <membre>` - Afficher la fiche et le casier d'un membre",
+            inline=False
+        )
+
+        embed.add_field(
+            name="👥 RH Staff & Gestion du Personnel",
+            value="`/absent <debut> <fin> <raison>` - Poser une demande d'absence staff\n`/demission <raison>` - Procédure de démission staff\n`/note <membre> <message>` - Ajouter une note confidentielle\n`/stats [membre]` - Statistiques de présence et productivité",
+            inline=False
+        )
+
+        embed.add_field(
+            name="🔑 Détection & Doubles Comptes",
+            value="`/dc link <principal> <alt>` - Lier officiellement deux comptes\n`/dc list <membre>` - Lister les alt accounts d'un membre\n`/dc report <alt> <raison>` - Déclarer de bonne foi son second compte",
+            inline=False
+        )
+
+        embed.add_field(
+            name="🎫 Support Client & Tickets",
+            value="`/ticket` - Publier l'embed d'ouverture de ticket support\n`/transcript` - Générer une transcription HTML propre du salon",
+            inline=False
+        )
+
+        embed.add_field(
+            name="📰 Veille Technologique & News",
+            value="`/feed add <nom> <url> <salon>` - Ajouter un flux RSS ou chaîne YouTube\n`/feed list` - Lister les flux de veille enregistrés\n`/news submit <url> <titre>` - Proposer un article au comité de lecture",
+            inline=False
+        )
+
+        embed.add_field(
+            name="💻 Daily Algo & Code Police",
+            value="`/dailyalgo` - Afficher et soumettre le défi d'algorithme du jour\n`/leaderboard` - Classement global du Daily Algo",
+            inline=False
+        )
+
+        embed.set_footer(text="DayHosting Panel & Hub • dayhosting.fr")
+        return embed
+
+    @commands.command(name="help")
+    async def help_text(self, ctx):
+        """Command text !!help"""
+        embed = self.create_help_embed()
+        await ctx.send(embed=embed)
+
+    @commands.slash_command(name="help", description="Afficher le menu d'aide dynamique et la liste des commandes")
+    async def help_slash(self, inter: disnake.ApplicationCommandInteraction):
+        embed = self.create_help_embed()
+        await inter.response.send_message(embed=embed)
 
 def setup(bot: commands.Bot):
-    bot.add_cog(Help(bot))
-    print("Help cog is loaded")
-
-def teardown(bot):
-    bot.remove_cog("Help")
-    print("Help cog is unloaded")
+    bot.add_cog(HelpCog(bot))

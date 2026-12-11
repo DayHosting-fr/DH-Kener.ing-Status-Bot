@@ -1,0 +1,17 @@
+{
+  "titre": "Règlement du serveur DayHosting",
+  "intro": "En restant sur ce serveur, vous acceptez ces règles et les conditions d'utilisation de Discord.",
+  "parties": [
+    {"nom": "1. Respect", "texte": "Restez courtois. Insultes, harcèlement et discriminations sont sanctionnés.\nPseudos et avatars choquants ou sexuels : à changer à la demande de l'équipe."},
+    {"nom": "2. Sécurité", "texte": "Pas de liens suspects (IP logger, hameçonnage, contenu adulte) : bannissement définitif.\nNe partagez jamais un mot de passe ou une clé : l'équipe ne vous les demandera jamais.\nRevenir avec un autre compte pendant un bannissement entraîne le bannissement de tous vos comptes."},
+    {"nom": "3. Publicité", "texte": "Pas de publicité ni de recrutement pour un autre serveur ou hébergeur.\nVous pouvez présenter votre propre projet dans {salon_partage}."},
+    {"nom": "4. Salons écrits", "texte": "Pas de spam ni de flood (3 messages identiques à la suite, c'est déjà du spam).\nRestez dans le sujet du salon ; les questions techniques vont dans {salon_entraide}."},
+    {"nom": "5. Salons vocaux", "texte": "Pas de modificateur de voix, de bruits ou de musique imposés aux autres.\nN'enregistrez personne sans son accord."},
+    {"nom": "6. Support", "texte": "Ce Discord n'est pas le support officiel. Pour un souci sur votre service, ouvrez un ticket depuis votre espace client : vous aurez une trace et un suivi."},
+    {"nom": "Sanctions", "texte": "Selon la gravité : avertissement, mise en sourdine, expulsion puis bannissement. Une sanction se conteste par ticket, jamais en public.\nUn message pose problème ? Clic droit sur le message, puis Applications > Signaler."}
+  ],
+  "boutons": [
+    {"libelle": "Ouvrir un ticket", "url": "https://dayhosting.fr/portail/tickets"},
+    {"libelle": "Site DayHosting", "url": "https://dayhosting.fr"}
+  ]
+}
